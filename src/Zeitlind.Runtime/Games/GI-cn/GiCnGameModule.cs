@@ -6,7 +6,6 @@ using Zeitlind.Formats.Genshin;
 using Zeitlind.Protocol.Achievements;
 using Zeitlind.Protocol.Capture;
 using Zeitlind.Protocol.Metadata;
-using Zeitlind.Runtime.Infrastructure;
 
 namespace Zeitlind.Runtime.Games;
 
@@ -38,8 +37,15 @@ internal sealed class GiCnGameModule : IGameModule
             throw new DirectoryNotFoundException("原神目录缺少 YuanShen_Data");
         }
 
-        ValidateAppInfo(dataDirectory);
-        return ValidateConfig(directory);
+        MiHoYoInstallationValidator.ValidateAppInfo(
+            Path.Combine(dataDirectory, "app.info"),
+            ExpectedPublisher,
+            ExpectedProduct,
+            missingMessage: string.Empty,
+            "app.info 与国服《原神》不匹配",
+            required: false
+        );
+        return MiHoYoInstallationValidator.ValidateCnOfficialConfig(directory, "原神");
     }
 
     public IGameCaptureAdapter CreateCaptureAdapter(AchievementCatalog catalog, string gameVersion)
@@ -82,90 +88,8 @@ internal sealed class GiCnGameModule : IGameModule
         };
     }
 
-    private static void ValidateAppInfo(string dataDirectory)
-    {
-        var path = Path.Combine(dataDirectory, "app.info");
-        if (!File.Exists(path))
-        {
-            return;
-        }
-
-        using var reader = new StringReader(BoundedTextFile.ReadAllText(path, "app.info"));
-        var publisher = reader.ReadLine();
-        var product = reader.ReadLine();
-        if (
-            publisher is null
-            || product is null
-            || !publisher.Trim().Equals(ExpectedPublisher, StringComparison.Ordinal)
-            || !product.Trim().Equals(ExpectedProduct, StringComparison.Ordinal)
-        )
-        {
-            throw new InvalidDataException("app.info 与国服《原神》不匹配");
-        }
-    }
-
-    private static string ValidateConfig(string directory)
-    {
-        var path = Path.Combine(directory, "config.ini");
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException("原神目录缺少 config.ini", path);
-        }
-
-        var general = ReadIniSection(path, "General");
-        if (
-            !general.TryGetValue("channel", out var channel)
-            || channel != "1"
-            || !general.TryGetValue("sub_channel", out var subChannel)
-            || subChannel != "1"
-        )
-        {
-            throw new InvalidDataException("config.ini 的 channel/sub_channel 不是国服正式渠道");
-        }
-
-        if (!general.TryGetValue("game_version", out var version) || string.IsNullOrWhiteSpace(version))
-        {
-            throw new InvalidDataException("config.ini 缺少有效的 game_version");
-        }
-
-        return version.Trim();
-    }
-
-    private static Dictionary<string, string> ReadIniSection(string path, string expectedSection)
-    {
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var inSection = false;
-        using var reader = new StringReader(BoundedTextFile.ReadAllText(path, "config.ini"));
-        while (reader.ReadLine() is { } rawLine)
-        {
-            var line = rawLine.Trim();
-            if (line.Length == 0 || line[0] is ';' or '#')
-            {
-                continue;
-            }
-
-            if (line[0] == '[' && line[^1] == ']')
-            {
-                inSection = line[1..^1].Trim().Equals(expectedSection, StringComparison.OrdinalIgnoreCase);
-                continue;
-            }
-
-            if (!inSection)
-            {
-                continue;
-            }
-
-            var separator = line.IndexOf('=');
-            if (separator > 0)
-            {
-                values[line[..separator].Trim()] = line[(separator + 1)..].Trim();
-            }
-        }
-
-        return values;
-    }
-
-    private sealed class GiCaptureAdapter : IGameCaptureAdapter
+    private sealed class GiCaptureAdapter(AchievementCatalog catalog, string gameVersion)
+        : GameCaptureAdapterBase("原神", LocalLogUidFiles.Genshin)
     {
         private static readonly GenshinAchievementProtocolProfile Profile = new()
         {
@@ -179,69 +103,21 @@ internal sealed class GiCnGameModule : IGameModule
             PackedVarintFieldNumbers = [],
         };
 
-        private readonly GenshinAchievementSnapshotDecoder _decoder;
-        private readonly PacketCaptureDiagnostics _diagnostics = new();
-        private readonly LocalPlayerLogUidSource _playerLogUidSource = new(
-            LocalLogUidFiles.Genshin,
-            10_000_000,
-            9_999_999_999
-        );
+        private readonly GenshinAchievementSnapshotDecoder _decoder = new(catalog, gameVersion, Profile);
 
-        public GiCaptureAdapter(AchievementCatalog catalog, string gameVersion)
-        {
-            _decoder = new GenshinAchievementSnapshotDecoder(catalog, gameVersion, Profile);
-        }
-
-        public string StartInstruction =>
+        public override string StartInstruction =>
             "请正常登录并打开成就页面；Zeitlind 会等待原神完整成就快照和本地日志中的当前 UID";
 
-        public bool CanExportWithoutConfirmedUid => true;
+        public override bool CanExportWithoutConfirmedUid => true;
 
-        public void OnHookReady(HookReadyMessage message)
-        {
-            ApplicationLog.WriteDebug(
-                $"原神 Hook：解析器 RVA 0x{message.ParserRva:X}，定位版本 {message.ParserLocatorVersion}",
-                writeToConsole: true
-            );
-        }
+        protected override AchievementCandidateDiagnostic? BestCandidate => _decoder.BestCandidate;
 
-        public void ObservePacket(CapturedPacket packet)
-        {
-            _diagnostics.Observe(packet);
-        }
+        protected override string ProtocolHint => $"正式协议提示：命令 {Profile.FullSnapshotCommandId}";
 
-        public bool TryReadIdentity(out PlayerIdentityEvidence evidence)
-        {
-            if (_playerLogUidSource.TryReadNewUid(out var playerLogUid, out var detail))
-            {
-                evidence = new PlayerIdentityEvidence(playerLogUid, detail);
-                return true;
-            }
+        public override bool TryDecodeSnapshot(CapturedPacket packet, out AchievementSnapshot? snapshot) =>
+            _decoder.TryDecode(packet, out snapshot);
 
-            evidence = default;
-            return false;
-        }
-
-        public string FormatIdentityDiagnostics()
-        {
-            return _playerLogUidSource.FormatDiagnostics();
-        }
-
-        public bool TryDecodeSnapshot(CapturedPacket packet, out AchievementSnapshot? snapshot)
-        {
-            return _decoder.TryDecode(packet, out snapshot);
-        }
-
-        public string FormatDiagnostics()
-        {
-            var diagnostic = _decoder.BestCandidate;
-            var candidate = diagnostic is null
-                ? "成就候选：尚未发现至少 3 条且元数据命中率达到 60% 的记录组"
-                : $"最佳成就候选：{FormatCandidateDiagnostic(diagnostic)}";
-            return $"{_diagnostics.FormatForLog(limit: 12)}；正式协议提示：命令 {Profile.FullSnapshotCommandId}；{candidate}";
-        }
-
-        public string FormatSnapshotDetails(AchievementSnapshot snapshot)
+        public override string FormatSnapshotDetails(AchievementSnapshot snapshot)
         {
             return $"命令 {snapshot.SourceCommandId}，路径 {snapshot.RecordFieldPath}，"
                 + $"ID/状态/完成时间/进度/目标数量字段 {snapshot.IdFieldNumber}/{Display(snapshot.StatusFieldNumber)}/"
@@ -249,12 +125,7 @@ internal sealed class GiCnGameModule : IGameModule
                 + $"{Display(snapshot.TotalProgressFieldNumber)}";
         }
 
-        private static string Display(uint? value)
-        {
-            return value?.ToString() ?? "未识别";
-        }
-
-        private static string FormatCandidateDiagnostic(AchievementCandidateDiagnostic diagnostic)
+        protected override string FormatCandidateDiagnostic(AchievementCandidateDiagnostic diagnostic)
         {
             return $"命令 {diagnostic.CommandId}，路径 {diagnostic.RecordFieldPath}，"
                 + $"ID 字段 {diagnostic.IdFieldNumber}，状态字段 {Display(diagnostic.StatusFieldNumber)}，"

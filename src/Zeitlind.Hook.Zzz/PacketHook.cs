@@ -14,7 +14,8 @@ internal static unsafe class PacketHook
     private const uint TailMagic = 0x89AB_CDEF;
 
     private static readonly PacketHookState HookState = new();
-    private static readonly PlainPacketCapture CaptureTransport = new(FrameTransport.Transport, HeadMagic, TailMagic);
+    internal static readonly HookFrameTransport Transport = new();
+    private static readonly PlainPacketCapture CaptureTransport = new(Transport, HeadMagic, TailMagic);
 
     private static delegate* unmanaged<nint, nint, uint, int, byte, int> _original;
 

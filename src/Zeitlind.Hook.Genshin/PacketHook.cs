@@ -15,7 +15,7 @@ internal static unsafe class PacketHook
     private const uint TailMagic = 0x89AB;
 
     private static readonly PacketHookState HookState = new();
-    private static readonly HookFrameTransport CaptureTransport = FrameTransport.Transport;
+    internal static readonly HookFrameTransport Transport = new();
 
     private static delegate* unmanaged<nint, nint, int, nint, byte, int> _original;
     private static GenshinPacketDecompress _decompress;
@@ -71,13 +71,13 @@ internal static unsafe class PacketHook
 
         if (!GenshinPacketFrameParser.TryGetDecompressedSize(frame.Header, out var unzipLength))
         {
-            _ = CaptureTransport.TryEnqueuePacket(frame.CommandId, frame.Header, frame.Body);
+            _ = Transport.TryEnqueuePacket(frame.CommandId, frame.Header, frame.Body);
             return;
         }
 
         if (_decompress.TryDecompress(frame.Body, unzipLength, out var body))
         {
-            _ = CaptureTransport.TryEnqueuePacket(frame.CommandId, frame.Header, body);
+            _ = Transport.TryEnqueuePacket(frame.CommandId, frame.Header, body);
         }
     }
 }

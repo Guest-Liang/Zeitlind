@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Security.Principal;
 using Zeitlind.Runtime;
 using Zeitlind.Runtime.Infrastructure;
 
@@ -9,12 +8,6 @@ namespace Zeitlind.App.Infrastructure;
 internal static class ElevationManager
 {
     private const int OperationCanceledError = 1223;
-
-    public static bool IsAdministrator()
-    {
-        using var identity = WindowsIdentity.GetCurrent();
-        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-    }
 
     public static void RelaunchAsAdministrator(string gameExecutablePath, ExportTarget? target, string? outputDirectory)
     {

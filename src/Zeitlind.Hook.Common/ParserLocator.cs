@@ -58,23 +58,7 @@ public static unsafe class ParserLocator
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleName);
         var pe = PeImage.Open(moduleBase, moduleName);
         var image = pe.Image;
-        if (!pe.TryGetDataDirectory(3, out var exceptionRva, out var exceptionSize))
-        {
-            throw new InvalidDataException($"{moduleName} 没有异常目录，无法还原函数边界");
-        }
-
-        if (
-            exceptionRva == 0
-            || exceptionSize < 12
-            || exceptionSize % 12 != 0
-            || !pe.ContainsRange(exceptionRva, exceptionSize)
-        )
-        {
-            throw new InvalidDataException($"{moduleName} 的异常目录范围无效，无法还原函数边界");
-        }
-
-        var functionTable = pe.GetPointer(exceptionRva, exceptionSize, "异常目录");
-        var functionCount = checked((int)(exceptionSize / 12));
+        pe.GetExceptionTable(out var functionTable, out var functionCount);
 
         var headPattern = ToLittleEndianBytes(headMagic);
         var tailPattern = ToLittleEndianBytes(tailMagic);
@@ -273,40 +257,14 @@ public static unsafe class ParserLocator
         out uint unwind
     )
     {
-        begin = 0;
-        end = 0;
-        unwind = 0;
-
-        var low = 0;
-        var high = functionCount - 1;
-        while (low <= high)
+        if (!PeImage.TryFindRuntimeFunction(functionTable, functionCount, rva, out begin, out end, out unwind))
         {
-            var middle = low + ((high - low) >> 1);
-            var entry = functionTable + (middle * 12);
-            var entryBegin = *(uint*)entry;
-            var entryEnd = *(uint*)(entry + 4);
-
-            if (rva < entryBegin)
-            {
-                high = middle - 1;
-                continue;
-            }
-
-            if (rva >= entryEnd)
-            {
-                low = middle + 1;
-                continue;
-            }
-
-            begin = entryBegin;
-            end = entryEnd;
-            unwind = *(uint*)(entry + 8);
-            ValidateRuntimeFunction(pe, begin, end, unwind);
-            FollowChainedUnwindInfo(pe, ref begin, ref end, ref unwind);
-            return true;
+            return false;
         }
 
-        return false;
+        ValidateRuntimeFunction(pe, begin, end, unwind);
+        FollowChainedUnwindInfo(pe, ref begin, ref end, ref unwind);
+        return true;
     }
 
     /// <summary>

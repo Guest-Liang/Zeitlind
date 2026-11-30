@@ -6,9 +6,9 @@ namespace Zeitlind.Hook.Genshin;
 public static class HookExports
 {
     private static readonly HookHost Host = new(
-        FrameTransport.Transport,
+        PacketHook.Transport,
+        PacketHook.LocatorVersion,
         PacketHook.WaitForModuleAndInstall,
-        Run,
         PacketHook.Uninstall
     );
 
@@ -16,11 +16,5 @@ public static class HookExports
     public static int Start(nint bootstrapContext)
     {
         return Host.Start(bootstrapContext);
-    }
-
-    private static void Run(PacketHookInstallation installation)
-    {
-        FrameTransport.SendReady(installation.ParserRva);
-        FrameTransport.Pump();
     }
 }

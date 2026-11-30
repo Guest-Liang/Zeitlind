@@ -146,6 +146,22 @@ public sealed class HookFrameTransport
         _queueChanged.WaitOne(millisecondsTimeout);
     }
 
+    public void Pump()
+    {
+        while (!IsShutdownRequested)
+        {
+            while (TryDequeue(out var message))
+            {
+                if (message is not null)
+                {
+                    Send(message);
+                }
+            }
+
+            WaitForActivity(100);
+        }
+    }
+
     public void RequestShutdown()
     {
         Interlocked.Exchange(ref _shutdown, 1);

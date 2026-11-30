@@ -12,6 +12,23 @@ public sealed class HookHost
 
     public HookHost(
         HookFrameTransport transport,
+        int locatorVersion,
+        Func<TimeSpan, PacketHookInstallation> install,
+        Action uninstall
+    )
+        : this(
+            transport,
+            install,
+            installation =>
+            {
+                transport.SendReady(installation.ParserRva, locatorVersion);
+                transport.Pump();
+            },
+            uninstall
+        ) { }
+
+    public HookHost(
+        HookFrameTransport transport,
         Func<TimeSpan, PacketHookInstallation> install,
         Action<PacketHookInstallation> run,
         Action uninstall

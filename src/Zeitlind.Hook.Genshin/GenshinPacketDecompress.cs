@@ -188,36 +188,8 @@ internal readonly unsafe struct GenshinPacketDecompress
 
     private static uint FindFunctionEnd(PeImage pe, uint parserRva)
     {
-        if (!pe.TryGetDataDirectory(3, out var exceptionRva, out var exceptionSize) || exceptionSize < 12)
-        {
-            throw new InvalidDataException("YuanShen.exe 没有异常目录，无法确定解析器长度");
-        }
-
-        var functionTable = pe.GetPointer(exceptionRva, exceptionSize, "异常目录");
-        var functionCount = checked((int)(exceptionSize / 12));
-        var low = 0;
-        var high = functionCount - 1;
-        while (low <= high)
-        {
-            var middle = low + ((high - low) >> 1);
-            var entry = functionTable + (middle * 12);
-            var begin = *(uint*)entry;
-            var end = *(uint*)(entry + 4);
-            if (parserRva < begin)
-            {
-                high = middle - 1;
-                continue;
-            }
-
-            if (parserRva >= end)
-            {
-                low = middle + 1;
-                continue;
-            }
-
-            return end;
-        }
-
-        throw new InvalidDataException("异常目录中找不到原神解析器边界");
+        return pe.TryFindRuntimeFunction(parserRva, out _, out var end, out _)
+            ? end
+            : throw new InvalidDataException("异常目录中找不到原神解析器边界");
     }
 }

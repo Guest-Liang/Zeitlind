@@ -106,7 +106,7 @@ internal static class ExporterApplication
         }
 
         ExportService.EnsureGameIsNotRunning(selection);
-        if (!ElevationManager.IsAdministrator())
+        if (!ExportService.IsAdministrator())
         {
             ApplicationLog.WriteInfo($"游戏：{selection.Module.Descriptor.DisplayName}");
             ApplicationLog.WriteInfo($"游戏路径：{selection.ExecutablePath}");

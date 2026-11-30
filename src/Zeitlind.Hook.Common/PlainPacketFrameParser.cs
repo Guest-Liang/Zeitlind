@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Zeitlind.Core.Interop;
 
 namespace Zeitlind.Hook.Common;
@@ -34,12 +35,14 @@ public static unsafe class PlainPacketFrameParser
     )
     {
         frame = default;
-        if (managedArray == 0 || availableLength < MinimumPacketLength)
+        if (
+            availableLength < MinimumPacketLength
+            || !Il2CppByteArray.TryGetData(managedArray, out var data, out var arrayLength)
+        )
         {
             return false;
         }
 
-        var arrayLength = *(nuint*)(managedArray + 0x18);
         if ((nuint)offset >= arrayLength)
         {
             return false;
@@ -51,15 +54,16 @@ public static unsafe class PlainPacketFrameParser
             return false;
         }
 
-        var packet = (byte*)managedArray + 0x20 + offset;
-        if (ReadBigEndianUInt32(packet) != headMagic)
+        var packet = data + offset;
+        var prefix = new ReadOnlySpan<byte>(packet, PacketPrefixLength);
+        if (BinaryPrimitives.ReadUInt32BigEndian(prefix) != headMagic)
         {
             return false;
         }
 
-        var commandId = ReadBigEndianUInt16(packet + 4);
-        var headerLength = ReadBigEndianUInt16(packet + 6);
-        var bodyLength = ReadBigEndianUInt32(packet + 8);
+        var commandId = BinaryPrimitives.ReadUInt16BigEndian(prefix[4..]);
+        var headerLength = BinaryPrimitives.ReadUInt16BigEndian(prefix[6..]);
+        var bodyLength = BinaryPrimitives.ReadUInt32BigEndian(prefix[8..]);
         if (bodyLength > HookProtocol.MaximumPacketBodyLength)
         {
             return false;
@@ -71,25 +75,16 @@ public static unsafe class PlainPacketFrameParser
             return false;
         }
 
-        var header = new ReadOnlySpan<byte>(packet + PacketPrefixLength, headerLength);
-        var body = new ReadOnlySpan<byte>(packet + PacketPrefixLength + headerLength, checked((int)bodyLength));
-        var tail = packet + PacketPrefixLength + headerLength + bodyLength;
-        if (ReadBigEndianUInt32(tail) != tailMagic)
+        var span = new ReadOnlySpan<byte>(packet, checked((int)totalLength));
+        var header = span.Slice(PacketPrefixLength, headerLength);
+        var body = span.Slice(PacketPrefixLength + headerLength, checked((int)bodyLength));
+        var tail = span[^PacketSuffixLength..];
+        if (BinaryPrimitives.ReadUInt32BigEndian(tail) != tailMagic)
         {
             return false;
         }
 
         frame = new PlainPacketFrame(commandId, header, body);
         return true;
-    }
-
-    private static ushort ReadBigEndianUInt16(byte* value)
-    {
-        return (ushort)((value[0] << 8) | value[1]);
-    }
-
-    private static uint ReadBigEndianUInt32(byte* value)
-    {
-        return (uint)(value[0] << 24 | value[1] << 16 | value[2] << 8 | value[3]);
     }
 }

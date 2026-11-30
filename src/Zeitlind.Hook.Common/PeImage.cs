@@ -93,6 +93,76 @@ public readonly unsafe struct PeImage
             : 0;
     }
 
+    public void GetExceptionTable(out byte* functionTable, out int functionCount)
+    {
+        if (!TryGetDataDirectory(3, out var exceptionRva, out var exceptionSize))
+        {
+            throw new InvalidDataException($"{ModuleName} 没有异常目录，无法还原函数边界");
+        }
+
+        if (
+            exceptionRva == 0
+            || exceptionSize < 12
+            || exceptionSize % 12 != 0
+            || !ContainsRange(exceptionRva, exceptionSize)
+        )
+        {
+            throw new InvalidDataException($"{ModuleName} 的异常目录范围无效，无法还原函数边界");
+        }
+
+        functionTable = GetPointer(exceptionRva, exceptionSize, "异常目录");
+        functionCount = checked((int)(exceptionSize / 12));
+    }
+
+    public bool TryFindRuntimeFunction(uint rva, out uint begin, out uint end, out uint unwind)
+    {
+        GetExceptionTable(out var functionTable, out var functionCount);
+        return TryFindRuntimeFunction(functionTable, functionCount, rva, out begin, out end, out unwind);
+    }
+
+    public static bool TryFindRuntimeFunction(
+        byte* functionTable,
+        int functionCount,
+        uint rva,
+        out uint begin,
+        out uint end,
+        out uint unwind
+    )
+    {
+        begin = 0;
+        end = 0;
+        unwind = 0;
+
+        var low = 0;
+        var high = functionCount - 1;
+        while (low <= high)
+        {
+            var middle = low + ((high - low) >> 1);
+            var entry = functionTable + (middle * 12);
+            var entryBegin = *(uint*)entry;
+            var entryEnd = *(uint*)(entry + 4);
+
+            if (rva < entryBegin)
+            {
+                high = middle - 1;
+                continue;
+            }
+
+            if (rva >= entryEnd)
+            {
+                low = middle + 1;
+                continue;
+            }
+
+            begin = entryBegin;
+            end = entryEnd;
+            unwind = *(uint*)(entry + 8);
+            return true;
+        }
+
+        return false;
+    }
+
     public static PeImage Open(nint moduleBase, string moduleName)
     {
         if (moduleBase == 0)
