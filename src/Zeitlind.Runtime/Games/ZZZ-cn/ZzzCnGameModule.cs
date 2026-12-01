@@ -1,7 +1,6 @@
 using Zeitlind.Core.Achievements;
 using Zeitlind.Core.Games;
 using Zeitlind.Core.Profiles;
-using Zeitlind.Formats.Backup;
 using Zeitlind.Formats.Zzz;
 using Zeitlind.Protocol.Achievements;
 using Zeitlind.Protocol.Capture;
@@ -43,7 +42,12 @@ internal sealed class ZzzCnGameModule : IGameModule
             throw new InvalidDataException($"构建标记 {marker} 不是 Zeitlind 支持的绝区零国服正式渠道");
         }
 
-        EnsureGameAssembly(directory);
+        var path = Path.Combine(directory, "GameAssembly.dll");
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException("绝区零目录缺少 GameAssembly.dll", path);
+        }
+
         return marker;
     }
 
@@ -52,46 +56,28 @@ internal sealed class ZzzCnGameModule : IGameModule
         return new ZzzCaptureAdapter(catalog, gameVersion);
     }
 
-    public string Serialize(ExportTarget target, AchievementSnapshot snapshot, ulong? uid, AchievementCatalog catalog)
+    public (string Content, int? FilteredRecordCount, string Detail) CreateExport(
+        ExportTarget target,
+        AchievementSnapshot snapshot,
+        ulong? uid,
+        AchievementCatalog catalog
+    )
     {
         var confirmedUid = uid ?? throw new InvalidOperationException("绝区零导出需要已确认的 UID");
         return target switch
         {
-            ExportTarget.AchievementBackup => AchievementBackupExporter.Serialize(
-                snapshot,
-                confirmedUid,
-                catalog.LatestVersion,
-                catalog.Count
+            ExportTarget.Liyin => (
+                ZzzLiyinExporter.Serialize(snapshot, confirmedUid, out var exportedCount),
+                exportedCount,
+                "仅导出已完成成就。"
             ),
-            ExportTarget.Liyin => ZzzLiyinExporter.Serialize(snapshot, confirmedUid),
-            ExportTarget.Uiaf => ZzzUiafExporter.Serialize(snapshot, confirmedUid),
+            ExportTarget.Uiaf => (
+                ZzzUiafExporter.Serialize(snapshot, confirmedUid),
+                null,
+                $"保留全部读取记录，其中 {snapshot.Records.Count(static record => record.IsCompleted)} 条已完成。"
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
         };
-    }
-
-    public string BuildExportSummary(ExportTarget target, AchievementSnapshot snapshot, AchievementCatalog catalog)
-    {
-        var total = snapshot.Records.Count;
-        var completed = snapshot.Records.Count(static record => record.IsCompleted);
-        return target switch
-        {
-            ExportTarget.AchievementBackup =>
-                $"读取 {total} 条，实际导出 {total} 条。\n完整备份保留全部记录，其中 {completed} 条已完成。",
-            ExportTarget.Liyin =>
-                $"读取 {total} 条，实际导出 {completed} 条，按格式规则未导出 {total - completed} 条。\n仅导出已完成成就。",
-            ExportTarget.Uiaf =>
-                $"读取 {total} 条，实际导出 {total} 条。\n保留全部读取记录，其中 {completed} 条已完成。",
-            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
-        };
-    }
-
-    private static void EnsureGameAssembly(string directory)
-    {
-        var path = Path.Combine(directory, "GameAssembly.dll");
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException("绝区零目录缺少 GameAssembly.dll", path);
-        }
     }
 
     private sealed class ZzzCaptureAdapter(AchievementCatalog catalog, string gameVersion)

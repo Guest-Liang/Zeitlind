@@ -11,7 +11,10 @@ internal interface IGameModule
 
     IGameCaptureAdapter CreateCaptureAdapter(AchievementCatalog catalog, string gameVersion);
 
-    string Serialize(ExportTarget target, AchievementSnapshot snapshot, ulong? uid, AchievementCatalog catalog);
-
-    string BuildExportSummary(ExportTarget target, AchievementSnapshot snapshot, AchievementCatalog catalog);
+    (string Content, int? FilteredRecordCount, string Detail) CreateExport(
+        ExportTarget target,
+        AchievementSnapshot snapshot,
+        ulong? uid,
+        AchievementCatalog catalog
+    );
 }

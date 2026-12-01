@@ -9,11 +9,10 @@ internal static class LiyinExporter
     public static string Serialize(
         AchievementSnapshot snapshot,
         ulong uid,
-        IEnumerable<AchievementRecord> completedRecords
+        IEnumerable<AchievementRecord> completedRecords,
+        out int exportedCount
     )
     {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentNullException.ThrowIfNull(completedRecords);
         ArgumentOutOfRangeException.ThrowIfZero(uid);
 
         var document = new LiyinDocument
@@ -30,6 +29,7 @@ internal static class LiyinExporter
             ),
         };
 
+        exportedCount = document.List.Count;
         return JsonSerializer.Serialize(document, LiyinJsonContext.Default.LiyinDocument);
     }
 }

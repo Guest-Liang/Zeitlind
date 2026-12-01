@@ -7,7 +7,9 @@ namespace Zeitlind.Formats.Genshin;
 
 public static class GenshinUiafV12Exporter
 {
-    public static string Serialize(AchievementSnapshot snapshot, ulong? uid)
+    public static string Serialize(AchievementSnapshot snapshot, ulong? uid) => Serialize(snapshot, uid, out _);
+
+    internal static string Serialize(AchievementSnapshot snapshot, ulong? uid, out int exportedCount)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -31,6 +33,7 @@ public static class GenshinUiafV12Exporter
             },
         };
 
+        exportedCount = document.Hk4e.List.Length;
         return JsonSerializer.Serialize(document, GenshinUiafV12JsonContext.Default.UiafV12Document);
     }
 }

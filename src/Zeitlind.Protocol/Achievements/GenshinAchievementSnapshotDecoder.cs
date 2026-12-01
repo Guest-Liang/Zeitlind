@@ -16,7 +16,6 @@ public sealed class GenshinAchievementSnapshotDecoder
         GenshinAchievementProtocolProfile profile
     )
     {
-        ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(profile);
         _engine = new Engine(catalog, gameVersion, profile);
     }
@@ -55,36 +54,25 @@ public sealed class GenshinAchievementSnapshotDecoder
             bool isExactKnownProfile
         )
         {
-            var statusFieldNumber = InferStatusField(
+            var fields = AchievementFieldInference.InferStatusAndProgress(
                 rows,
                 idFieldNumber,
                 finishTimestampFieldNumber,
                 usesKnownRecordShape,
-                profile.StatusFieldNumber
-            );
-            var progressFieldNumber = InferProgressField(
-                rows,
-                idFieldNumber,
-                finishTimestampFieldNumber,
-                statusFieldNumber,
-                usesKnownRecordShape,
+                profile.StatusFieldNumber,
                 profile.ProgressFieldNumber
             );
-            var totalProgressFieldNumber = GetTotalProgressField(
-                rows,
-                idFieldNumber,
-                finishTimestampFieldNumber,
-                statusFieldNumber,
-                progressFieldNumber,
-                isExactKnownProfile
-            );
-            return new InferredSnapshotFields(
-                statusFieldNumber,
-                finishTimestampFieldNumber,
-                CompletedFlagFieldNumber: null,
-                progressFieldNumber,
-                totalProgressFieldNumber
-            );
+            return fields with
+            {
+                TotalProgressFieldNumber = GetTotalProgressField(
+                    rows,
+                    idFieldNumber,
+                    finishTimestampFieldNumber,
+                    fields.StatusFieldNumber,
+                    fields.ProgressFieldNumber,
+                    isExactKnownProfile
+                ),
+            };
         }
 
         private uint? GetTotalProgressField(

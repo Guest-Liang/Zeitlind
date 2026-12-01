@@ -1,7 +1,6 @@
 using Zeitlind.Core.Achievements;
 using Zeitlind.Core.Games;
 using Zeitlind.Core.Profiles;
-using Zeitlind.Formats.Backup;
 using Zeitlind.Formats.Hsr;
 using Zeitlind.Protocol.Achievements;
 using Zeitlind.Protocol.Capture;
@@ -53,37 +52,26 @@ internal sealed class HsrCnGameModule : IGameModule
         return new HsrCaptureAdapter(catalog, gameVersion);
     }
 
-    public string Serialize(ExportTarget target, AchievementSnapshot snapshot, ulong? uid, AchievementCatalog catalog)
+    public (string Content, int? FilteredRecordCount, string Detail) CreateExport(
+        ExportTarget target,
+        AchievementSnapshot snapshot,
+        ulong? uid,
+        AchievementCatalog catalog
+    )
     {
         var confirmedUid = uid ?? throw new InvalidOperationException("星穹铁道导出需要已确认的 UID");
         return target switch
         {
-            ExportTarget.AchievementBackup => AchievementBackupExporter.Serialize(
-                snapshot,
-                confirmedUid,
-                catalog.LatestVersion,
-                catalog.Count
+            ExportTarget.Liyin => (
+                HsrLiyinExporter.Serialize(snapshot, confirmedUid, catalog.Ids, out var liyinCount),
+                liyinCount,
+                "仅导出已完成且本地成就目录已收录的记录。"
             ),
-            ExportTarget.Liyin => HsrLiyinExporter.Serialize(snapshot, confirmedUid, catalog.Ids),
-            ExportTarget.Uiaf => HsrUiafExporter.Serialize(snapshot, confirmedUid, catalog.Ids),
-            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
-        };
-    }
-
-    public string BuildExportSummary(ExportTarget target, AchievementSnapshot snapshot, AchievementCatalog catalog)
-    {
-        var total = snapshot.Records.Count;
-        var completed = snapshot.Records.Count(static record => record.IsCompleted);
-        var knownCompleted = snapshot.Records.Count(record => catalog.Ids.Contains(record.Id) && record.IsCompleted);
-        var uiaf = snapshot.Records.Count(record => catalog.Ids.Contains(record.Id) && record.Status is >= 1 and <= 3);
-        return target switch
-        {
-            ExportTarget.AchievementBackup =>
-                $"读取 {total} 条，实际导出 {total} 条。\n完整备份保留全部记录，其中 {completed} 条已完成。",
-            ExportTarget.Liyin =>
-                $"读取 {total} 条，实际导出 {knownCompleted} 条，按格式规则未导出 {total - knownCompleted} 条。\n仅导出已完成且本地成就目录已收录的记录。",
-            ExportTarget.Uiaf =>
-                $"读取 {total} 条，实际导出 {uiaf} 条，按格式规则未导出 {total - uiaf} 条。\n仅导出本地成就目录已收录、且状态为未完成 / 已完成 / 已领奖的记录。",
+            ExportTarget.Uiaf => (
+                HsrUiafExporter.Serialize(snapshot, confirmedUid, catalog.Ids, out var uiafCount),
+                uiafCount,
+                "仅导出本地成就目录已收录、且状态为未完成 / 已完成 / 已领奖的记录。"
+            ),
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
         };
     }

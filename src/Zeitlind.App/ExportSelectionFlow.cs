@@ -1,4 +1,3 @@
-using Zeitlind.App.Infrastructure;
 using Zeitlind.Runtime;
 using Zeitlind.Runtime.Games;
 using Zeitlind.Runtime.Infrastructure;
@@ -7,22 +6,12 @@ namespace Zeitlind.App;
 
 internal static class ExportSelectionFlow
 {
-    public static ExportTarget Select(
-        IGameModule module,
-        ExportTarget? configuredTarget,
-        CancellationToken cancellationToken
-    )
+    public static ExportFormatOption Select(IGameModule module, CancellationToken cancellationToken)
     {
-        if (configuredTarget is { } target)
-        {
-            ValidateTarget(module, target);
-            return target;
-        }
-
         if (Console.IsInputRedirected)
         {
             ApplicationLog.WriteInfo("标准输入不可交互，默认导出 Zeitlind 成就数据备份");
-            return ExportTarget.AchievementBackup;
+            return ExportFormats.Backup;
         }
 
         Console.WriteLine();
@@ -32,43 +21,27 @@ internal static class ExportSelectionFlow
         var selected = ConsoleSelectionMenu.Read(labels, 0, cancellationToken);
         var option = options[selected];
         ApplicationLog.WriteInfo($"已选择：{option.Label}");
-        target = option.Target;
         WarnIfExperimental(option);
-        return target;
+        return option;
     }
 
-    public static void ValidateConfiguredTarget(IGameModule module, ExportTarget target)
+    public static ExportFormatOption? SelectConfigured(IGameModule module, ExportTarget target)
     {
-        var option = ValidateTarget(module, target);
-        ApplicationLog.WriteInfo($"导出格式来源：命令行 --format {ToCliValue(target)}");
-        WarnIfExperimental(option);
-    }
-
-    public static string ToCliValue(ExportTarget target)
-    {
-        return target switch
+        var options = ExportFormats.For(module);
+        var formatName = ApplicationOptions.ToCliValue(target);
+        var option = options.FirstOrDefault(option => option.Target == target);
+        if (option is null)
         {
-            ExportTarget.AchievementBackup => "backup",
-            ExportTarget.Liyin => "liyin",
-            ExportTarget.Uiaf => "uiaf",
-            ExportTarget.UiafV12 => "uiaf12",
-            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
-        };
-    }
-
-    private static ExportFormatOption ValidateTarget(IGameModule module, ExportTarget target)
-    {
-        try
-        {
-            return ExportFormats.Validate(module, target);
-        }
-        catch (InvalidDataException)
-        {
-            var supported = string.Join("、", ExportFormats.For(module).Select(option => ToCliValue(option.Target)));
-            throw new InvalidDataException(
-                $"{module.Descriptor.DisplayName}不支持 --format {ToCliValue(target)}，请使用 {supported}"
+            var supported = string.Join("、", options.Select(option => ApplicationOptions.ToCliValue(option.Target)));
+            ApplicationLog.WriteError(
+                $"{module.Descriptor.DisplayName}不支持 --format {formatName}，请使用 {supported}"
             );
+            return null;
         }
+
+        ApplicationLog.WriteInfo($"导出格式来源：命令行 --format {formatName}");
+        WarnIfExperimental(option);
+        return option;
     }
 
     private static void WarnIfExperimental(ExportFormatOption option)

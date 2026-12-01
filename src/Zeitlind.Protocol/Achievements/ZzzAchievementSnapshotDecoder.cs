@@ -16,7 +16,6 @@ public sealed class ZzzAchievementSnapshotDecoder
         ZzzAchievementProtocolProfile profile
     )
     {
-        ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(profile);
         _engine = new Engine(catalog, gameVersion, profile);
     }

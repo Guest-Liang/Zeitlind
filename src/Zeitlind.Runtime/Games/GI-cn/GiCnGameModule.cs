@@ -1,7 +1,6 @@
 using Zeitlind.Core.Achievements;
 using Zeitlind.Core.Games;
 using Zeitlind.Core.Profiles;
-using Zeitlind.Formats.Backup;
 using Zeitlind.Formats.Genshin;
 using Zeitlind.Protocol.Achievements;
 using Zeitlind.Protocol.Capture;
@@ -53,39 +52,28 @@ internal sealed class GiCnGameModule : IGameModule
         return new GiCaptureAdapter(catalog, gameVersion);
     }
 
-    public string Serialize(ExportTarget target, AchievementSnapshot snapshot, ulong? uid, AchievementCatalog catalog)
+    public (string Content, int? FilteredRecordCount, string Detail) CreateExport(
+        ExportTarget target,
+        AchievementSnapshot snapshot,
+        ulong? uid,
+        AchievementCatalog catalog
+    )
     {
-        return target switch
+        int exportedCount;
+        var content = target switch
         {
-            ExportTarget.AchievementBackup => AchievementBackupExporter.Serialize(
+            ExportTarget.Uiaf => GenshinUiafExporter.Serialize(
                 snapshot,
-                uid,
-                catalog.LatestVersion,
-                catalog.Count
+                ApplicationBuildInfo.Version,
+                out exportedCount
             ),
-            ExportTarget.Uiaf => GenshinUiafExporter.Serialize(snapshot, ApplicationBuildInfo.Version),
-            ExportTarget.UiafV12 => GenshinUiafV12Exporter.Serialize(snapshot, uid),
+            ExportTarget.UiafV12 => GenshinUiafV12Exporter.Serialize(snapshot, uid, out exportedCount),
             ExportTarget.Liyin => throw new InvalidDataException(
                 "原神国服不支持 Liyin 导出，请使用 backup、uiaf 或 uiaf12"
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
         };
-    }
-
-    public string BuildExportSummary(ExportTarget target, AchievementSnapshot snapshot, AchievementCatalog catalog)
-    {
-        var total = snapshot.Records.Count;
-        var completed = snapshot.Records.Count(static record => record.IsCompleted);
-        var uiaf = snapshot.Records.Count(GenshinUiafProjection.ShouldExport);
-        return target switch
-        {
-            ExportTarget.AchievementBackup =>
-                $"读取 {total} 条，实际导出 {total} 条。\n完整备份保留全部记录，其中 {completed} 条已完成。",
-            ExportTarget.Uiaf or ExportTarget.UiafV12 =>
-                $"读取 {total} 条，实际导出 {uiaf} 条，按格式规则未导出 {total - uiaf} 条。\n仅导出已完成或已有进度的成就。",
-            ExportTarget.Liyin => throw new InvalidDataException("原神国服不支持 Liyin 导出"),
-            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
-        };
+        return (content, exportedCount, "仅导出已完成或已有进度的成就。");
     }
 
     private sealed class GiCaptureAdapter(AchievementCatalog catalog, string gameVersion)

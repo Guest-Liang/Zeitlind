@@ -11,8 +11,6 @@ internal static class ElevationManager
 
     public static void RelaunchAsAdministrator(string gameExecutablePath, ExportTarget? target, string? outputDirectory)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(gameExecutablePath);
-
         var executablePath = Environment.ProcessPath
             ?? throw new InvalidOperationException("无法确定 Zeitlind 可执行文件路径");
         var startInfo = new ProcessStartInfo
@@ -23,23 +21,23 @@ internal static class ElevationManager
             WorkingDirectory = Environment.CurrentDirectory,
         };
         startInfo.ArgumentList.Add("--game");
-        startInfo.ArgumentList.Add(Path.GetFullPath(gameExecutablePath));
+        startInfo.ArgumentList.Add(gameExecutablePath);
         if (target is not null)
         {
             startInfo.ArgumentList.Add("--format");
-            startInfo.ArgumentList.Add(ExportSelectionFlow.ToCliValue(target.Value));
+            startInfo.ArgumentList.Add(ApplicationOptions.ToCliValue(target.Value));
         }
 
         if (outputDirectory is not null)
         {
             startInfo.ArgumentList.Add("--output");
-            startInfo.ArgumentList.Add(Path.GetFullPath(outputDirectory));
+            startInfo.ArgumentList.Add(outputDirectory);
         }
 
         ApplicationLog.WriteInfo(
             $"准备请求管理员权限：程序 {executablePath}；"
                 + $"工作目录 {startInfo.WorkingDirectory}；"
-                + $"游戏 {Path.GetFullPath(gameExecutablePath)}",
+                + $"游戏 {gameExecutablePath}",
             writeToConsole: false
         );
 

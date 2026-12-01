@@ -1,7 +1,6 @@
 using System.Security;
 using Zeitlind.App.Infrastructure;
 using Zeitlind.Runtime;
-using Zeitlind.Runtime.Games;
 using Zeitlind.Runtime.Infrastructure;
 
 namespace Zeitlind.App;
@@ -13,16 +12,16 @@ internal static class GameSelectionFlow
         if (configuredGamePath is not null)
         {
             ApplicationLog.WriteInfo("游戏路径来源：命令行 --game");
-            return ResolveAndValidate(configuredGamePath);
+            return ExportService.ResolveInstallation(configuredGamePath);
         }
 
-        var statuses = GameRegistry.All.Select(GameLocator.ReadRegistryStatus).ToArray();
+        var statuses = ExportService.DiscoverGames();
         if (Console.IsInputRedirected)
         {
             var detected = statuses.Where(static status => status.ExecutablePath is not null).ToArray();
             return detected.Length switch
             {
-                1 => Validate(detected[0].Module, detected[0].ExecutablePath!),
+                1 => ExportService.ValidateInstallation(detected[0].Module, detected[0].ExecutablePath!),
                 0 => throw new FileNotFoundException(
                     "没有从注册表检测到受支持的游戏；请使用 --game 指定游戏目录或 EXE"
                 ),
@@ -68,13 +67,13 @@ internal static class GameSelectionFlow
 
                 try
                 {
-                    return Validate(status.Module, status.ExecutablePath);
+                    return ExportService.ValidateInstallation(status.Module, status.ExecutablePath);
                 }
                 catch (Exception exception) when (IsValidationException(exception))
                 {
                     ApplicationLog.WriteWarning($"注册表中的游戏安装无效：{exception.Message}");
                     WaitForReturn();
-                    statuses = GameRegistry.All.Select(GameLocator.ReadRegistryStatus).ToArray();
+                    statuses = ExportService.DiscoverGames();
                     continue;
                 }
             }
@@ -107,7 +106,7 @@ internal static class GameSelectionFlow
 
                 try
                 {
-                    return ResolveAndValidate(selectedPath);
+                    return ExportService.ResolveInstallation(selectedPath);
                 }
                 catch (Exception exception) when (IsValidationException(exception))
                 {
@@ -119,18 +118,6 @@ internal static class GameSelectionFlow
 
             return null;
         }
-    }
-
-    private static GameSelection ResolveAndValidate(string configuredPath)
-    {
-        var resolved = GameLocator.Resolve(configuredPath);
-        return Validate(resolved.Module, resolved.ExecutablePath);
-    }
-
-    private static GameSelection Validate(IGameModule module, string executablePath)
-    {
-        var version = module.ValidateInstallation(executablePath);
-        return new GameSelection(module, executablePath, version);
     }
 
     private static bool IsValidationException(Exception exception)

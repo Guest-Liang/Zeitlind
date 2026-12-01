@@ -8,7 +8,10 @@ namespace Zeitlind.Formats.Genshin;
 /// <summary>原神正式 UIAF v1.1 导出。</summary>
 public static class GenshinUiafExporter
 {
-    public static string Serialize(AchievementSnapshot snapshot, string exportAppVersion)
+    public static string Serialize(AchievementSnapshot snapshot, string exportAppVersion) =>
+        Serialize(snapshot, exportAppVersion, out _);
+
+    internal static string Serialize(AchievementSnapshot snapshot, string exportAppVersion, out int exportedCount)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentException.ThrowIfNullOrWhiteSpace(exportAppVersion);
@@ -29,6 +32,7 @@ public static class GenshinUiafExporter
                 .ToArray(),
         };
 
+        exportedCount = document.List.Length;
         return JsonSerializer.Serialize(document, GenshinUiafJsonContext.Default.UiafV11Document);
     }
 

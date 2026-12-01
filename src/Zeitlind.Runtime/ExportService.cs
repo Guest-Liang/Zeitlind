@@ -20,9 +20,11 @@ internal static class ExportService
     public static GameSelection ResolveInstallation(string configuredPath)
     {
         var resolved = GameLocator.Resolve(configuredPath);
-        var version = resolved.Module.ValidateInstallation(resolved.ExecutablePath);
-        return new GameSelection(resolved.Module, resolved.ExecutablePath, version);
+        return ValidateInstallation(resolved.Module, resolved.ExecutablePath);
     }
+
+    public static GameSelection ValidateInstallation(IGameModule module, string executablePath) =>
+        new(module, executablePath, module.ValidateInstallation(executablePath));
 
     public static void EnsureGameIsNotRunning(GameSelection selection)
     {
@@ -47,13 +49,12 @@ internal static class ExportService
     }
 
     public static async Task<AchievementCapture> CaptureAsync(
-        string executablePath,
+        GameSelection selection,
         IProgress<ExportProgress>? progress = null,
         CancellationToken cancellationToken = default
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var selection = ResolveInstallation(executablePath);
         EnsureGameIsNotRunning(selection);
         if (!IsAdministrator())
         {

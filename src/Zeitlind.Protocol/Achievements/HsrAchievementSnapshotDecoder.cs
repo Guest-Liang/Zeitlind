@@ -16,7 +16,6 @@ public sealed class HsrAchievementSnapshotDecoder
         HsrAchievementProtocolProfile profile
     )
     {
-        ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(profile);
         _engine = new Engine(catalog, gameVersion, profile);
     }
@@ -49,30 +48,14 @@ public sealed class HsrAchievementSnapshotDecoder
             uint? finishTimestampFieldNumber,
             bool usesKnownRecordShape,
             bool isExactKnownProfile
-        )
-        {
-            var statusFieldNumber = InferStatusField(
+        ) =>
+            AchievementFieldInference.InferStatusAndProgress(
                 rows,
                 idFieldNumber,
                 finishTimestampFieldNumber,
                 usesKnownRecordShape,
-                profile.StatusFieldNumber
-            );
-            var progressFieldNumber = InferProgressField(
-                rows,
-                idFieldNumber,
-                finishTimestampFieldNumber,
-                statusFieldNumber,
-                usesKnownRecordShape,
+                profile.StatusFieldNumber,
                 profile.ProgressFieldNumber
             );
-            return new InferredSnapshotFields(
-                statusFieldNumber,
-                finishTimestampFieldNumber,
-                CompletedFlagFieldNumber: null,
-                progressFieldNumber,
-                TotalProgressFieldNumber: null
-            );
-        }
     }
 }

@@ -19,19 +19,18 @@ internal sealed class AchievementCapture(
     public ExportFormatOption[] Formats => ExportFormats.For(module);
 
     public async Task<ExportResult> SaveAsync(
-        ExportTarget target,
+        ExportFormatOption format,
         string? outputDirectory,
         CancellationToken cancellationToken = default
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ExportFormats.Validate(module, target);
         var result = await AchievementExportWriter.WriteAsync(
             module,
             snapshot,
             uid,
             catalog,
-            target,
+            format,
             outputDirectory,
             cancellationToken
         );

@@ -1,5 +1,6 @@
 using Zeitlind.Core.Achievements;
 using Zeitlind.Formats;
+using Zeitlind.Formats.Backup;
 using Zeitlind.Protocol.Metadata;
 using Zeitlind.Runtime.Games;
 using Zeitlind.Runtime.Infrastructure;
@@ -13,39 +14,30 @@ internal static class AchievementExportWriter
         AchievementSnapshot snapshot,
         ulong? uid,
         AchievementCatalog catalog,
-        ExportTarget target,
-        string? configuredOutputDirectory,
+        ExportFormatOption format,
+        string? outputDirectory,
         CancellationToken cancellationToken
     )
     {
         var stamp = snapshot.CapturedAt.ToOffset(AchievementTimestamp.ChinaStandardOffset).ToString("yyyyMMdd-HHmmss");
-        var directory = Path.GetFullPath(configuredOutputDirectory ?? Environment.CurrentDirectory);
-        Directory.CreateDirectory(directory);
+        var directory = outputDirectory ?? Environment.CurrentDirectory;
 
-        var format = target switch
-        {
-            ExportTarget.AchievementBackup => "achievements",
-            ExportTarget.Liyin => "liyin",
-            ExportTarget.Uiaf => "uiaf",
-            ExportTarget.UiafV12 => "uiaf12",
-            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
-        };
-        var fileName = $"Zeitlind-{module.Descriptor.Id}-{format}-{stamp}.json";
-        var displayName = target switch
-        {
-            ExportTarget.AchievementBackup => "Zeitlind 成就数据备份",
-            ExportTarget.Liyin => "Zeitlind Liyin JSON",
-            ExportTarget.Uiaf => module.Descriptor.Kind == Zeitlind.Core.Games.GameKind.GI
-                ? "UIAF v1.1"
-                : "Zeitlind 实验性 UIAF（非官方）",
-            ExportTarget.UiafV12 => "Zeitlind 实验性 UIAF v1.2（非官方）",
-            _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
-        };
-        var content = module.Serialize(target, snapshot, uid, catalog);
-        var summary = module.BuildExportSummary(target, snapshot, catalog);
+        var fileName = $"Zeitlind-{module.Descriptor.Id}-{format.FileNameSegment}-{stamp}.json";
+        var (content, filteredCount, detail) =
+            format.Target == ExportTarget.AchievementBackup
+                ? (
+                    AchievementBackupExporter.Serialize(snapshot, uid, catalog.LatestVersion, catalog.Count),
+                    (int?)null,
+                    $"完整备份保留全部记录，其中 {snapshot.Records.Count(static record => record.IsCompleted)} 条已完成。"
+                )
+                : module.CreateExport(format.Target, snapshot, uid, catalog);
+        var total = snapshot.Records.Count;
+        var counts = filteredCount is { } count
+            ? $"读取 {total} 条，实际导出 {count} 条，按格式规则未导出 {total - count} 条。"
+            : $"读取 {total} 条，实际导出 {total} 条。";
         var outputPath = UniquePath(directory, fileName);
         await AtomicFile.WriteAllTextAsync(outputPath, content, cancellationToken);
-        return new ExportResult(displayName, outputPath, summary);
+        return new ExportResult(format.DisplayName, outputPath, $"{counts}\n{detail}");
     }
 
     private static string UniquePath(string directory, string fileName)
