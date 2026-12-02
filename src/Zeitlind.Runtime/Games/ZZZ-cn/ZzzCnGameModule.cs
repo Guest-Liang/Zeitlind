@@ -85,8 +85,8 @@ internal sealed class ZzzCnGameModule : IGameModule
     {
         private static readonly ZzzAchievementProtocolProfile Profile = new()
         {
-            FullSnapshotCommandId = 7702,
-            RecordFieldPath = "$.10.829.2[]",
+            FullSnapshotCommandId = 1683,
+            RecordFieldPath = "$.7.701.4[]",
             IdFieldNumber = 1,
             FinishTimestampFieldNumber = 3,
             CompletedFlagFieldNumber = 4,
