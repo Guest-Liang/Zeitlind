@@ -87,7 +87,9 @@ dotnet build .\Zeitlind.slnx -c Release
 
 ## 成就目录更新
 
-ZZZ、星铁和原神共用 GitHub Actions 工作流 `Check Achievement Metadata`（`.github/workflows/update-metadata.yaml`），每天北京时间 10:17 通过矩阵分别检查三款游戏，也可在 Actions 页面手动运行。有变化时为对应游戏创建或更新独立 PR，供人工核对后合并；不会自动合并或发布。每款游戏沿用原来的更新分支，一款游戏检查失败不会取消其他游戏的检查。
+ZZZ、星铁和原神共用 GitHub Actions 工作流 `Check Achievement Metadata`（`.github/workflows/update-metadata.yaml`），每天北京时间 10:17 通过矩阵分别检查三款游戏，也可在 Actions 页面手动运行。有变化时为对应游戏创建或更新独立 PR，供人工核对后合并。每款游戏沿用原来的更新分支，一款游戏检查失败不会取消其他游戏的检查。
+
+元数据有实际变动时，PR 也会把默认分支中 `ApplicationBuildInfo.Version` 的 Patch 加 1，例如 `3.5.9 → 3.5.10`。
 
 绝区零和星铁各自比较 Liyin 的 GitHub 和网站目录，按目录内最高 `Version` 的数字大小选源，同版优先 GitHub。单个来源下载或校验失败时使用另一个有效来源。候选的版本需达到本地版本，条目数需至少为本地目录的 80%。两个来源都不可用时检查失败。Actions 摘要和 PR 会记录来源比较、所选 URL、SHA-256，以及适用的 GitHub commit/blob。两站的当前目录都位于 `/jsons/`。
 
