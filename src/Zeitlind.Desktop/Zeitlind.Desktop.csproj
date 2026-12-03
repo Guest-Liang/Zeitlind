@@ -19,7 +19,8 @@
     <!-- .NET 11 WPF mixed-mode assemblies need to load from disk. See dotnet/wpf#11842. -->
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
     <NoWarn>$(NoWarn);NETSDK1244</NoWarn>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'"
+      >true</EnableCompressionInSingleFile>
     <PublishAot>false</PublishAot>
     <PublishTrimmed>false</PublishTrimmed>
     <DebugSymbols>false</DebugSymbols>

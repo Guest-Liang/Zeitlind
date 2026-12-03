@@ -25,7 +25,14 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 
 ## 使用方法
 
-从 Release 下载 Windows x64 自包含单文件 `Zeitlind_v<version>_Release_desktop.exe`。首次启动时会将 WPF 依赖解压到本机临时缓存。
+Release 提供两个 Windows x64 单文件，选择其中一个下载即可。
+
+| 后缀 | 适用范围 |
+| --- | --- |
+| `with-dotnet11-runtime.exe` | 自包含版，内置 .NET 11 Desktop Runtime。 |
+| `` | 精简版，适合已安装 [.NET 11 Desktop Runtime（Windows x64）](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) 的用户。 |
+
+首次启动时，程序会把包内依赖解压到本机临时缓存。
 
 1. 完全退出需要导出的游戏，双击 GUI EXE，允许启动时的 Windows 管理员权限请求。
 2. 在游戏列表中点击“导出成就”。列表显示注册表检测到的绝区零、崩坏：星穹铁道和原神国服，可点击“刷新列表”重新检测。
@@ -48,8 +55,11 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 从源码构建需要 `global.json` 指定的 .NET 11 SDK。构建原生 Hook 还需要 Visual Studio 的 C++ 桌面开发工具链和 Windows SDK。
 
 ```powershell
-# 发布 Desktop 单 EXE，先构建三个原生 Hook
+# 构建三份原生 Hook 并发布自包含版
 .\build-desktop.ps1
+
+# 复用这三份 Hook，发布需要 Desktop Runtime 的精简版
+.\build-desktop.ps1 -FrameworkDependent -SkipHookBuild
 
 # 只改界面或共享 Host 代码时，复用已有 Hook，仅重新发布 Desktop
 .\build-desktop.ps1 -SkipHookBuild
@@ -61,7 +71,7 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 dotnet build .\Zeitlind.slnx -c Release
 ```
 
-发布产物位于 `artifacts\desktop\Zeitlind_v<version>_Release_desktop.exe`。
+发布产物位于 `artifacts\desktop`，文件名与 Release 下载表一致。
 
 ## 导出格式
 

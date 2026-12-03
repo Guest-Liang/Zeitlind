@@ -82,23 +82,30 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "application_version=$applicationVersion" >> $env:GITHUB_OUTPUT
 
-      - name: Build Desktop Release executable
+      - name: Build both Desktop Release executables
         id: assets
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          APPLICATION_VERSION: ${{ steps.version.outputs.application_version }}
         run: |
           $ErrorActionPreference = 'Stop'
+          . .\tools\build-common.ps1
 
           & .\build-desktop.ps1 -Configuration Release
+          & .\build-desktop.ps1 -Configuration Release -FrameworkDependent -SkipHookBuild
 
           $desktopDirectory = Join-Path $env:GITHUB_WORKSPACE 'artifacts\desktop'
-          $desktopReleaseExe = Join-Path $desktopDirectory "Zeitlind_$($env:RELEASE_VERSION)_Release_desktop.exe"
-          if (-not (Test-Path -LiteralPath $desktopReleaseExe -PathType Leaf)) {
-            throw "Expected Desktop Release executable at '$desktopReleaseExe'."
+          $selfContainedExe = Join-Path $desktopDirectory (Get-DesktopAssetName -Version $env:APPLICATION_VERSION)
+          $frameworkDependentExe = Join-Path $desktopDirectory (Get-DesktopAssetName -Version $env:APPLICATION_VERSION -FrameworkDependent)
+          foreach ($asset in $selfContainedExe, $frameworkDependentExe) {
+            if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) {
+              throw "Expected Desktop Release executable at '$asset'."
+            }
           }
 
-          "desktop_release_exe_path=$desktopReleaseExe" >> $env:GITHUB_OUTPUT
+          "self_contained_exe_path=$selfContainedExe" >> $env:GITHUB_OUTPUT
+          "framework_dependent_exe_path=$frameworkDependentExe" >> $env:GITHUB_OUTPUT
           "artifact_name=Zeitlind-$($env:RELEASE_VERSION)-win-x64" >> $env:GITHUB_OUTPUT
 
       - name: Upload workflow artifact
@@ -106,7 +113,9 @@ jobs:
         with:
           retention-days: 1
           name: ${{ steps.assets.outputs.artifact_name }}
-          path: ${{ steps.assets.outputs.desktop_release_exe_path }}
+          path: |
+            ${{ steps.assets.outputs.self_contained_exe_path }}
+            ${{ steps.assets.outputs.framework_dependent_exe_path }}
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -114,7 +123,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          DESKTOP_RELEASE_EXE_PATH: ${{ steps.assets.outputs.desktop_release_exe_path }}
+          SELF_CONTAINED_EXE_PATH: ${{ steps.assets.outputs.self_contained_exe_path }}
+          FRAMEWORK_DEPENDENT_EXE_PATH: ${{ steps.assets.outputs.framework_dependent_exe_path }}
         run: |
           $ErrorActionPreference = 'Stop'
 
@@ -130,19 +140,43 @@ jobs:
             }
           }
 
-          gh release view $version --repo $env:GITHUB_REPOSITORY *> $null
+          $selfContainedName = Split-Path -Leaf $env:SELF_CONTAINED_EXE_PATH
+          $frameworkDependentName = Split-Path -Leaf $env:FRAMEWORK_DEPENDENT_EXE_PATH
+          $downloadNotes = @(
+            '<!-- zeitlind-downloads -->'
+            '## 下载哪个版本'
+            ''
+            ('- **未安装运行时或不确定**。下载 `{0}`，内置 .NET 11 Desktop Runtime。' -f $selfContainedName)
+            ('- **已安装 .NET 11 Desktop Runtime（Windows x64）**。下载 `{0}`，这是体积更小的精简版。' -f $frameworkDependentName)
+            '<!-- /zeitlind-downloads -->'
+          ) -join "`n"
+          $notesPath = Join-Path $env:RUNNER_TEMP 'zeitlind-release-notes.md'
+
+          $existingRelease = gh release view $version --repo $env:GITHUB_REPOSITORY --json body 2>$null
           if ($LASTEXITCODE -eq 0) {
+            $existingNotes = [string](($existingRelease -join "`n" | ConvertFrom-Json).body)
+            $previousDownloadNotes = [regex]::Match($existingNotes, '(?s)<!-- zeitlind-downloads -->.*?<!-- /zeitlind-downloads -->')
+            $notes = if ($previousDownloadNotes.Success) {
+              $existingNotes.Remove($previousDownloadNotes.Index, $previousDownloadNotes.Length).Insert($previousDownloadNotes.Index, $downloadNotes)
+            } elseif ([string]::IsNullOrWhiteSpace($existingNotes)) {
+              $downloadNotes
+            } else {
+              "$downloadNotes`n`n$existingNotes"
+            }
+            Set-Content -LiteralPath $notesPath -Value $notes -Encoding utf8 -NoNewline
             gh release edit `
               $version `
               --repo $env:GITHUB_REPOSITORY `
-              --title $version
+              --title $version `
+              --notes-file $notesPath
             if ($LASTEXITCODE -ne 0) {
               throw "Updating GitHub Release $version failed with exit code $LASTEXITCODE."
             }
 
             gh release upload `
               $version `
-              $env:DESKTOP_RELEASE_EXE_PATH `
+              $env:SELF_CONTAINED_EXE_PATH `
+              $env:FRAMEWORK_DEPENDENT_EXE_PATH `
               --repo $env:GITHUB_REPOSITORY `
               --clobber
             if ($LASTEXITCODE -ne 0) {
@@ -151,12 +185,15 @@ jobs:
             exit 0
           }
 
+          Set-Content -LiteralPath $notesPath -Value $downloadNotes -Encoding utf8 -NoNewline
           $arguments = @(
             'release', 'create',
             $version,
-            $env:DESKTOP_RELEASE_EXE_PATH,
+            $env:SELF_CONTAINED_EXE_PATH,
+            $env:FRAMEWORK_DEPENDENT_EXE_PATH,
             '--repo', $env:GITHUB_REPOSITORY,
             '--title', $version,
+            '--notes-file', $notesPath,
             '--generate-notes'
           )
           if ($tagExists) {

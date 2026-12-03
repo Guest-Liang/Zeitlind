@@ -38,6 +38,18 @@ function Read-ApplicationVersion {
     return $version
 }
 
+function Get-DesktopAssetName {
+    param(
+        [Parameter(Mandatory)][string] $Version,
+        [string] $Configuration = 'Release',
+        [switch] $FrameworkDependent
+    )
+
+    $debugSuffix = if ($Configuration -eq 'Debug') { '-debug' } else { '' }
+    $runtimeSuffix = if ($FrameworkDependent) { '' } else { '-with-dotnet11-runtime' }
+    return "Zeitlind-v$Version-win-x64$debugSuffix$runtimeSuffix.exe"
+}
+
 function Read-ApplicationMetadata {
     param([Parameter(Mandatory)][string] $ProjectPath)
 
