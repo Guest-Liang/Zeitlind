@@ -15,12 +15,11 @@ internal static class AchievementExportWriter
         ulong? uid,
         AchievementCatalog catalog,
         ExportFormatOption format,
-        string? outputDirectory,
+        string outputDirectory,
         CancellationToken cancellationToken
     )
     {
         var stamp = snapshot.CapturedAt.ToOffset(AchievementTimestamp.ChinaStandardOffset).ToString("yyyyMMdd-HHmmss");
-        var directory = outputDirectory ?? Environment.CurrentDirectory;
 
         var fileName = $"Zeitlind-{module.Descriptor.Id}-{format.FileNameSegment}-{stamp}.json";
         var (content, filteredCount, detail) =
@@ -35,7 +34,7 @@ internal static class AchievementExportWriter
         var counts = filteredCount is { } count
             ? $"读取 {total} 条，实际导出 {count} 条，按格式规则未导出 {total - count} 条。"
             : $"读取 {total} 条，实际导出 {total} 条。";
-        var outputPath = UniquePath(directory, fileName);
+        var outputPath = UniquePath(outputDirectory, fileName);
         await AtomicFile.WriteAllTextAsync(outputPath, content, cancellationToken);
         return new ExportResult(format.DisplayName, outputPath, $"{counts}\n{detail}");
     }

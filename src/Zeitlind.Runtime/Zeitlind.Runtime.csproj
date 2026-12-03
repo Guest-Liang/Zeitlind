@@ -8,7 +8,6 @@
     <ProjectReference Include="..\Zeitlind.Core\Zeitlind.Core.csproj" />
     <ProjectReference Include="..\Zeitlind.Formats\Zeitlind.Formats.csproj" />
     <ProjectReference Include="..\Zeitlind.Protocol\Zeitlind.Protocol.csproj" />
-    <InternalsVisibleTo Include="Zeitlind" />
     <InternalsVisibleTo Include="Zeitlind.Desktop" />
   </ItemGroup>
 

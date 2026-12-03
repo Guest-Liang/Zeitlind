@@ -54,10 +54,9 @@ internal static class EmbeddedHook
                 throw new InvalidDataException("写入临时 Hook DLL 后校验失败");
             }
 
-            ApplicationLog.WriteInfo($"Hook 临时文件：{destination}", writeToConsole: false);
+            ApplicationLog.WriteInfo($"Hook 临时文件：{destination}");
             ApplicationLog.WriteDebug(
-                $"Hook 资源：{data.Length} bytes；SHA-256 {digest}；已写入本次运行专用的受保护目录",
-                writeToConsole: false
+                $"Hook 资源：{data.Length} bytes；SHA-256 {digest}；已写入本次运行专用的受保护目录"
             );
 
             var result = new ExtractedHook(destination, directory, fileLock, directoryHandle);
@@ -166,7 +165,7 @@ internal static class EmbeddedHook
         }
         catch (Exception exception) when (exception is IOException or SecurityException or UnauthorizedAccessException)
         {
-            ApplicationLog.WriteDebug($"{context}：{exception.Message}", writeToConsole: false);
+            ApplicationLog.WriteDebug($"{context}：{exception.Message}");
         }
     }
 
@@ -208,7 +207,7 @@ internal static class EmbeddedHook
             catch (Exception exception)
                 when (exception is IOException or SecurityException or UnauthorizedAccessException)
             {
-                ApplicationLog.WriteDebug($"删除 Hook 临时文件失败：{exception.Message}", writeToConsole: false);
+                ApplicationLog.WriteDebug($"删除 Hook 临时文件失败：{exception.Message}");
             }
 
             if (_directoryHandle != 0)
@@ -224,7 +223,7 @@ internal static class EmbeddedHook
             catch (Exception exception)
                 when (exception is IOException or SecurityException or UnauthorizedAccessException)
             {
-                ApplicationLog.WriteDebug($"删除 Hook 临时目录失败：{exception.Message}", writeToConsole: false);
+                ApplicationLog.WriteDebug($"删除 Hook 临时目录失败：{exception.Message}");
             }
         }
     }

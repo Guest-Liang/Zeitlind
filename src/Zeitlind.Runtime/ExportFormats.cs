@@ -5,8 +5,12 @@ namespace Zeitlind.Runtime;
 
 internal static class ExportFormats
 {
-    public static ExportFormatOption Backup { get; } =
-        new(ExportTarget.AchievementBackup, "成就数据备份 · 保留全部原始字段", "achievements", "Zeitlind 成就数据备份");
+    private static readonly ExportFormatOption Backup = new(
+        ExportTarget.AchievementBackup,
+        "成就数据备份 · 保留全部原始字段",
+        "achievements",
+        "Zeitlind 成就数据备份"
+    );
 
     private static readonly ExportFormatOption Liyin = new(
         ExportTarget.Liyin,
@@ -21,8 +25,7 @@ internal static class ExportFormats
         ExportTarget.Uiaf,
         "UIAF v1.2 · 实验性 / 非官方",
         "uiaf",
-        "Zeitlind 实验性 UIAF（非官方）",
-        IsExperimental: true
+        "Zeitlind 实验性 UIAF（非官方）"
     );
 
     private static readonly ExportFormatOption GenshinUiafV12 = ExperimentalUiaf with
@@ -44,6 +47,5 @@ internal sealed record ExportFormatOption(
     ExportTarget Target,
     string Label,
     string FileNameSegment,
-    string DisplayName,
-    bool IsExperimental = false
+    string DisplayName
 );

@@ -1,5 +1,4 @@
 <Solution>
-  <Project Path="src/Zeitlind.App/Zeitlind.App.csproj" />
   <Project Path="src/Zeitlind.Core/Zeitlind.Core.csproj" />
   <Project Path="src/Zeitlind.Desktop/Zeitlind.Desktop.csproj" />
   <Project Path="src/Zeitlind.Formats/Zeitlind.Formats.csproj" />

@@ -20,13 +20,11 @@ internal static class ExportService
     public static GameSelection ResolveInstallation(string configuredPath)
     {
         var resolved = GameLocator.Resolve(configuredPath);
-        return ValidateInstallation(resolved.Module, resolved.ExecutablePath);
+        var version = resolved.Module.ValidateInstallation(resolved.ExecutablePath);
+        return new GameSelection(resolved.Module, resolved.ExecutablePath, version);
     }
 
-    public static GameSelection ValidateInstallation(IGameModule module, string executablePath) =>
-        new(module, executablePath, module.ValidateInstallation(executablePath));
-
-    public static void EnsureGameIsNotRunning(GameSelection selection)
+    private static void EnsureGameIsNotRunning(GameSelection selection)
     {
         var descriptor = selection.Module.Descriptor;
         var processes = Process.GetProcessesByName(descriptor.ProcessName);

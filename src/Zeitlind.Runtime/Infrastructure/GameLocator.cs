@@ -56,10 +56,7 @@ internal static class GameLocator
                         or UnauthorizedAccessException
             )
         {
-            ApplicationLog.WriteDebug(
-                $"{module.Descriptor.DisplayName} 注册表路径无效：{exception}",
-                writeToConsole: false
-            );
+            ApplicationLog.WriteDebug($"{module.Descriptor.DisplayName} 注册表路径无效：{exception}");
             return new RegistryGameStatus(module, RegistryGameState.InvalidPath, null, exception.Message);
         }
     }

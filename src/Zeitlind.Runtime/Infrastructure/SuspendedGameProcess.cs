@@ -82,8 +82,7 @@ internal sealed class SuspendedGameProcess : IDisposable
             jobHandle = 0;
             ApplicationLog.WriteInfo(
                 $"游戏进程已以挂起状态启动并加入清理 Job Object：PID {game.ProcessId}；"
-                    + $"程序 {fullPath}；工作目录 {workingDirectory}",
-                writeToConsole: false
+                    + $"程序 {fullPath}；工作目录 {workingDirectory}"
             );
             return game;
         }
@@ -116,10 +115,7 @@ internal sealed class SuspendedGameProcess : IDisposable
         }
 
         _resumed = true;
-        ApplicationLog.WriteInfo(
-            $"游戏主线程已恢复：PID {ProcessId}；此前挂起计数 {previousCount}",
-            writeToConsole: false
-        );
+        ApplicationLog.WriteInfo($"游戏主线程已恢复：PID {ProcessId}；此前挂起计数 {previousCount}");
     }
 
     public void Terminate(uint exitCode)

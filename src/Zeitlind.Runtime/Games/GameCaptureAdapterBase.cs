@@ -27,8 +27,7 @@ internal abstract class GameCaptureAdapterBase(
     public void OnHookReady(HookReadyMessage message)
     {
         ApplicationLog.WriteDebug(
-            $"{gameDisplayName} Hook：解析器 RVA 0x{message.ParserRva:X}，定位版本 {message.ParserLocatorVersion}",
-            writeToConsole: true
+            $"{gameDisplayName} Hook：解析器 RVA 0x{message.ParserRva:X}，定位版本 {message.ParserLocatorVersion}"
         );
     }
 

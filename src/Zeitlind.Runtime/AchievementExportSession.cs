@@ -120,7 +120,7 @@ internal static class AchievementExportSession
             }
 
             connectionCancellation.CancelAfter(Timeout.InfiniteTimeSpan);
-            ApplicationLog.WriteDebug("游戏内 Hook 已连接命名管道", writeToConsole: false);
+            ApplicationLog.WriteDebug("游戏内 Hook 已连接命名管道");
             progress?.Report(new ExportProgress(ExportStage.ConnectingHook, "已连接游戏，正在准备成就读取…"));
 
             var ready = false;
@@ -245,8 +245,7 @@ internal static class AchievementExportSession
                             );
                             ApplicationLog.WriteInfo("已收到第一个包");
                             ApplicationLog.WriteDebug(
-                                $"第一个包详情：命令 {packet.Packet.CommandId}，包体 {packet.Packet.Body.Length} bytes",
-                                writeToConsole: true
+                                $"第一个包详情：命令 {packet.Packet.CommandId}，包体 {packet.Packet.Body.Length} bytes"
                             );
                         }
 
@@ -258,10 +257,7 @@ internal static class AchievementExportSession
                         {
                             pendingSnapshot = snapshot;
                             ApplicationLog.WriteInfo("已确认完整成就快照结构");
-                            ApplicationLog.WriteDebug(
-                                $"成就记录结构详情：{adapter.FormatSnapshotDetails(snapshot)}",
-                                writeToConsole: true
-                            );
+                            ApplicationLog.WriteDebug($"成就记录结构详情：{adapter.FormatSnapshotDetails(snapshot)}");
                             if (currentUid is null)
                             {
                                 uidDeadline = DateTimeOffset.UtcNow + UidWaitAfterSnapshot;
@@ -278,8 +274,7 @@ internal static class AchievementExportSession
                         if (pendingSnapshot is null && packetCount % 100 == 0)
                         {
                             ApplicationLog.WriteDebug(
-                                $"已检查 {packetCount} 个包，继续等待完整成就快照；{adapter.FormatDiagnostics()}",
-                                writeToConsole: true
+                                $"已检查 {packetCount} 个包，继续等待完整成就快照；{adapter.FormatDiagnostics()}"
                             );
                         }
 
@@ -332,14 +327,14 @@ internal static class AchievementExportSession
         {
             currentUid = identity.Uid;
             ApplicationLog.WriteInfo($"已从本地日志确认当前游戏 UID：{identity.Uid}");
-            ApplicationLog.WriteDebug($"UID 确认详情：{identity.Detail}", writeToConsole: true);
+            ApplicationLog.WriteDebug($"UID 确认详情：{identity.Detail}");
             return;
         }
 
         if (currentUid.Value != identity.Uid)
         {
             ApplicationLog.WriteWarning($"本地日志显示账号已从 UID {currentUid.Value} 切换为 {identity.Uid}");
-            ApplicationLog.WriteDebug($"UID 更新详情：{identity.Detail}", writeToConsole: true);
+            ApplicationLog.WriteDebug($"UID 更新详情：{identity.Detail}");
             currentUid = identity.Uid;
         }
     }
@@ -355,10 +350,7 @@ internal static class AchievementExportSession
         }
 
         ApplicationLog.WriteWarning("当前游戏 UID 未能通过强证据确认；将保留成就快照，需要 UID 的字段会写为 null");
-        ApplicationLog.WriteDebug(
-            $"{adapter.FormatDiagnostics()}；{adapter.FormatIdentityDiagnostics()}",
-            writeToConsole: true
-        );
+        ApplicationLog.WriteDebug($"{adapter.FormatDiagnostics()}；{adapter.FormatIdentityDiagnostics()}");
         return new CapturedAchievementSnapshot(snapshot, null);
     }
 

@@ -57,8 +57,7 @@ function Assert-ExecutableMetadata {
     param(
         [Parameter(Mandatory)][string] $Path,
         [Parameter(Mandatory)][psobject] $Metadata,
-        [Parameter(Mandatory)][string] $Version,
-        [ValidateSet('.exe', '.dll')][string] $ManagedTargetExtension = '.exe'
+        [Parameter(Mandatory)][string] $Version
     )
 
     $versionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
@@ -69,8 +68,8 @@ function Assert-ExecutableMetadata {
         ProductVersion = $Version
         CompanyName = $Metadata.Company
         LegalCopyright = $Metadata.Copyright
-        OriginalFilename = "$($Metadata.AssemblyName)$ManagedTargetExtension"
-        InternalName = "$($Metadata.AssemblyName)$ManagedTargetExtension"
+        OriginalFilename = "$($Metadata.AssemblyName).dll"
+        InternalName = "$($Metadata.AssemblyName).dll"
     }
     $mismatches = @(
         foreach ($entry in $expected.GetEnumerator()) {

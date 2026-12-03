@@ -15,7 +15,6 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        ApplicationLog.ConsoleEnabled = false;
         _log = ApplicationLog.TryStart(ExecutableDirectory);
         DispatcherUnhandledException += OnUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>

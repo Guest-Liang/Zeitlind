@@ -2,7 +2,6 @@
 param(
     [ValidateSet("Debug", "Release")]
     [string] $Configuration = "Release",
-    [switch] $IncludeCliDebug,
     [switch] $SkipHookBuild
 )
 
@@ -14,14 +13,10 @@ $version = Read-ApplicationVersion -ProjectRoot $projectRoot
 $applicationMetadata = Read-ApplicationMetadata -ProjectPath $desktopProject
 $fileVersion = ($version -split '-')[0] + '.0'
 
-# Build native hooks independently; the desktop-only path does not publish the CLI.
 if (-not $SkipHookBuild) {
     & (Join-Path $projectRoot 'build-hooks.ps1')
 }
 $hookPaths = Get-EmbeddedHookPaths -ProjectRoot $projectRoot
-if ($IncludeCliDebug) {
-    & (Join-Path $projectRoot 'build.ps1') -SkipHookBuild
-}
 
 $intermediate = Join-Path $projectRoot "artifacts\intermediate"
 $staging = Join-Path $intermediate "desktop-$Configuration"
@@ -50,7 +45,7 @@ $files = @(Get-ChildItem -LiteralPath $staging -Recurse -File)
 if ($files.Count -ne 1 -or $files[0].Name -ne "Zeitlind.Desktop.exe") {
     throw "Expected exactly one Zeitlind.Desktop.exe, found: $($files.Name -join ', ')"
 }
-Assert-ExecutableMetadata -Path $files[0].FullName -Metadata $applicationMetadata -Version $version -ManagedTargetExtension '.dll'
+Assert-ExecutableMetadata -Path $files[0].FullName -Metadata $applicationMetadata -Version $version
 
 # Only replace this named build artifact; preserve any user exports or logs beside it.
 $outputDirectory = Join-Path $projectRoot "artifacts\desktop"

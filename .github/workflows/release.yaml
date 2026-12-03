@@ -82,7 +82,7 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           "application_version=$applicationVersion" >> $env:GITHUB_OUTPUT
 
-      - name: Build CLI Release/Debug and Desktop Release executables
+      - name: Build Desktop Release executable
         id: assets
         shell: pwsh
         env:
@@ -90,39 +90,14 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
 
-          & .\build-all.ps1
-          if ($LASTEXITCODE -ne 0) {
-            throw "Building CLI and Desktop executables failed with exit code $LASTEXITCODE."
-          }
+          & .\build-desktop.ps1 -Configuration Release
 
-          $buildDirectory = Join-Path $env:GITHUB_WORKSPACE 'artifacts\build'
           $desktopDirectory = Join-Path $env:GITHUB_WORKSPACE 'artifacts\desktop'
-          $cliReleaseExe = Join-Path $buildDirectory "Zeitlind_$($env:RELEASE_VERSION)_Release_cli.exe"
-          $cliDebugExe = Join-Path $buildDirectory "Zeitlind_$($env:RELEASE_VERSION)_Debug_cli.exe"
           $desktopReleaseExe = Join-Path $desktopDirectory "Zeitlind_$($env:RELEASE_VERSION)_Release_desktop.exe"
-          $expectedPaths = @($cliReleaseExe, $cliDebugExe, $desktopReleaseExe)
-          $builtFiles = @(
-            Get-ChildItem -LiteralPath $buildDirectory -File
-            Get-ChildItem -LiteralPath $desktopDirectory -File
-          )
-          $unexpectedFiles = @(
-            $builtFiles | Where-Object {
-              $_.FullName -notin $expectedPaths
-            }
-          )
-          if (
-            $builtFiles.Count -ne 3 -or
-            $unexpectedFiles.Count -ne 0 -or
-            -not (Test-Path -LiteralPath $cliReleaseExe -PathType Leaf) -or
-            -not (Test-Path -LiteralPath $cliDebugExe -PathType Leaf) -or
-            -not (Test-Path -LiteralPath $desktopReleaseExe -PathType Leaf)
-          ) {
-            $names = $builtFiles.Name -join ', '
-            throw "Expected exactly CLI Release/Debug and Desktop Release executables, found: $names"
+          if (-not (Test-Path -LiteralPath $desktopReleaseExe -PathType Leaf)) {
+            throw "Expected Desktop Release executable at '$desktopReleaseExe'."
           }
 
-          "cli_release_exe_path=$cliReleaseExe" >> $env:GITHUB_OUTPUT
-          "cli_debug_exe_path=$cliDebugExe" >> $env:GITHUB_OUTPUT
           "desktop_release_exe_path=$desktopReleaseExe" >> $env:GITHUB_OUTPUT
           "artifact_name=Zeitlind-$($env:RELEASE_VERSION)-win-x64" >> $env:GITHUB_OUTPUT
 
@@ -131,10 +106,7 @@ jobs:
         with:
           retention-days: 1
           name: ${{ steps.assets.outputs.artifact_name }}
-          path: |
-            ${{ steps.assets.outputs.cli_release_exe_path }}
-            ${{ steps.assets.outputs.cli_debug_exe_path }}
-            ${{ steps.assets.outputs.desktop_release_exe_path }}
+          path: ${{ steps.assets.outputs.desktop_release_exe_path }}
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -142,8 +114,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          CLI_RELEASE_EXE_PATH: ${{ steps.assets.outputs.cli_release_exe_path }}
-          CLI_DEBUG_EXE_PATH: ${{ steps.assets.outputs.cli_debug_exe_path }}
           DESKTOP_RELEASE_EXE_PATH: ${{ steps.assets.outputs.desktop_release_exe_path }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -172,8 +142,6 @@ jobs:
 
             gh release upload `
               $version `
-              $env:CLI_RELEASE_EXE_PATH `
-              $env:CLI_DEBUG_EXE_PATH `
               $env:DESKTOP_RELEASE_EXE_PATH `
               --repo $env:GITHUB_REPOSITORY `
               --clobber
@@ -186,8 +154,6 @@ jobs:
           $arguments = @(
             'release', 'create',
             $version,
-            $env:CLI_RELEASE_EXE_PATH,
-            $env:CLI_DEBUG_EXE_PATH,
             $env:DESKTOP_RELEASE_EXE_PATH,
             '--repo', $env:GITHUB_REPOSITORY,
             '--title', $version,

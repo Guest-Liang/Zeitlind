@@ -22,10 +22,7 @@ internal static unsafe class RemoteHookInjector
         cancellationToken.ThrowIfCancellationRequested();
 
         var fullHookPath = Path.GetFullPath(hookPath);
-        ApplicationLog.WriteInfo(
-            $"正在向游戏进程加载 Hook：PID {game.ProcessId}；文件 {fullHookPath}",
-            writeToConsole: false
-        );
+        ApplicationLog.WriteInfo($"正在向游戏进程加载 Hook：PID {game.ProcessId}；文件 {fullHookPath}");
         var localKernel32 = NativeMethods.GetModuleHandle(Kernel32Name);
         if (localKernel32 == 0)
         {
@@ -63,8 +60,7 @@ internal static unsafe class RemoteHookInjector
             $"远程加载入口：模块 {procedureModuleName}；"
                 + $"本地基址 0x{localProcedureModule:X}；"
                 + $"远程基址 0x{remoteProcedureModule:X}；"
-                + $"LoadLibraryW RVA 0x{loadLibraryRva:X}",
-            writeToConsole: false
+                + $"LoadLibraryW RVA 0x{loadLibraryRva:X}"
         );
 
         LoadRemoteLibrary(game.ProcessHandle, remoteLoadLibrary, fullHookPath, cancellationToken);
@@ -77,10 +73,7 @@ internal static unsafe class RemoteHookInjector
         );
         var startRva = GetExportRva(fullHookPath, startExport);
         var startAddress = checked(remoteHook + startRva);
-        ApplicationLog.WriteDebug(
-            $"Hook 初始化入口：远程基址 0x{remoteHook:X}；{startExport} RVA 0x{startRva:X}",
-            writeToConsole: false
-        );
+        ApplicationLog.WriteDebug($"Hook 初始化入口：远程基址 0x{remoteHook:X}；{startExport} RVA 0x{startRva:X}");
         var exitCode = RunRemoteThread(
             game.ProcessHandle,
             startAddress,
@@ -95,7 +88,7 @@ internal static unsafe class RemoteHookInjector
             throw new InvalidOperationException($"Hook 初始化入口返回 {exitCode}");
         }
 
-        ApplicationLog.WriteInfo($"Hook 已加载并启动：PID {game.ProcessId}", writeToConsole: false);
+        ApplicationLog.WriteInfo($"Hook 已加载并启动：PID {game.ProcessId}");
     }
 
     private static nint GetExportRva(string modulePath, string exportName)
@@ -269,10 +262,7 @@ internal static unsafe class RemoteHookInjector
             }
             else
             {
-                ApplicationLog.WriteDebug(
-                    "远程 LoadLibraryW 状态不确定；保留其路径内存，由游戏进程退出时回收",
-                    writeToConsole: false
-                );
+                ApplicationLog.WriteDebug("远程 LoadLibraryW 状态不确定；保留其路径内存，由游戏进程退出时回收");
             }
         }
     }

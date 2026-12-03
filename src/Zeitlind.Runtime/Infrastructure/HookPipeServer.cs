@@ -30,7 +30,7 @@ internal sealed class HookPipeServer : IAsyncDisposable
             PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
         );
-        ApplicationLog.WriteDebug($"已创建 Hook 命名管道：{pipeName}", writeToConsole: false);
+        ApplicationLog.WriteDebug($"已创建 Hook 命名管道：{pipeName}");
     }
 
     public async Task WaitForAuthenticatedConnectionAsync(CancellationToken cancellationToken)
@@ -52,8 +52,7 @@ internal sealed class HookPipeServer : IAsyncDisposable
             ApplicationLog.WriteWarning(
                 clientProcessId == 0
                     ? "拒绝了无法验证进程身份的 Hook 管道客户端"
-                    : $"拒绝了错误进程的 Hook 管道客户端：PID {clientProcessId}",
-                writeToConsole: false
+                    : $"拒绝了错误进程的 Hook 管道客户端：PID {clientProcessId}"
             );
             DisconnectUnauthenticatedClient();
         }

@@ -30,8 +30,6 @@ internal sealed class ApplicationLog : IDisposable
 
     public string FilePath { get; }
 
-    public static bool ConsoleEnabled { get; set; } = true;
-
     public static string? CurrentFilePath
     {
         get
@@ -43,9 +41,8 @@ internal sealed class ApplicationLog : IDisposable
         }
     }
 
-    public static ApplicationLog? TryStart(string? directory = null)
+    public static ApplicationLog? TryStart(string programDirectory)
     {
-        var programDirectory = directory ?? AppContext.BaseDirectory;
         var localDate = DateTimeOffset.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var fileName = $"Zeitlind-{localDate}.log";
         var filePath = Path.Combine(programDirectory, fileName);
@@ -72,38 +69,20 @@ internal sealed class ApplicationLog : IDisposable
             sink = null;
             return log;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             sink?.Dispose();
             stream?.Dispose();
-            if (ConsoleEnabled)
-            {
-                Console.Error.WriteLine($"警告：无法创建日志文件 {filePath}：{exception.Message}");
-            }
             return null;
         }
     }
 
-    public static void WriteInfo(string message, bool writeToConsole = true)
-    {
-        Write(ApplicationLogLevel.Info, message, writeToConsole, useErrorStream: false);
-    }
+    public static void WriteInfo(string message) => Write(ApplicationLogLevel.Info, message);
 
-    public static void WriteWarning(string message, bool writeToConsole = true)
-    {
-        Write(ApplicationLogLevel.Warning, message, writeToConsole, useErrorStream: true);
-    }
-
-    public static void WriteError(string message, bool writeToConsole = true)
-    {
-        Write(ApplicationLogLevel.Error, message, writeToConsole, useErrorStream: true);
-    }
+    public static void WriteWarning(string message) => Write(ApplicationLogLevel.Warning, message);
 
     [Conditional("DEBUG")]
-    public static void WriteDebug(string message, bool writeToConsole = false)
-    {
-        Write(ApplicationLogLevel.Debug, message, writeToConsole, useErrorStream: false);
-    }
+    public static void WriteDebug(string message) => Write(ApplicationLogLevel.Debug, message);
 
     public static void WriteException(string context, Exception exception)
     {
@@ -136,7 +115,7 @@ internal sealed class ApplicationLog : IDisposable
         _sink.Dispose();
     }
 
-    private static void Write(ApplicationLogLevel level, string message, bool writeToConsole, bool useErrorStream)
+    private static void Write(ApplicationLogLevel level, string message)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
 
@@ -144,14 +123,6 @@ internal sealed class ApplicationLog : IDisposable
         {
             _current?._sink.Write(level, message);
         }
-
-        if (!writeToConsole || !ConsoleEnabled)
-        {
-            return;
-        }
-
-        var console = useErrorStream ? Console.Error : Console.Out;
-        console.WriteLine(message);
     }
 
     private static void WriteException(ApplicationLogLevel level, string context, Exception exception)
@@ -159,7 +130,7 @@ internal sealed class ApplicationLog : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(context);
         ArgumentNullException.ThrowIfNull(exception);
 
-        Write(level, $"{context}{Environment.NewLine}{exception}", false, false);
+        Write(level, $"{context}{Environment.NewLine}{exception}");
     }
 
     private void WriteSessionHeader(string programDirectory)
@@ -204,11 +175,6 @@ internal sealed class ApplicationLog : IDisposable
             ApplicationLogLevel.Info,
             $"区域：{currentCulture}；界面区域：{currentUiCulture}；"
                 + $"时区：{localTimeZone.Id}；UTC 偏移：{localOffset}"
-        );
-        _sink.Write(
-            ApplicationLogLevel.Info,
-            $"控制台重定向：输入 {Console.IsInputRedirected}，"
-                + $"输出 {Console.IsOutputRedirected}，错误 {Console.IsErrorRedirected}"
         );
     }
 
@@ -266,21 +232,10 @@ internal sealed class ApplicationLog : IDisposable
                         _writer.WriteLine($"[{timestamp}] [{LevelName(level)}] {line}");
                     }
                 }
-                catch (Exception exception)
+                catch (Exception)
                 {
                     // Logging must never prevent an achievement export.
                     _available = false;
-                    try
-                    {
-                        if (ConsoleEnabled)
-                        {
-                            Console.Error.WriteLine($"警告：日志写入已停止：{exception.Message}");
-                        }
-                    }
-                    catch (Exception)
-                    {
-                        // The console can be unavailable too; never fail the export for diagnostics.
-                    }
                 }
             }
         }

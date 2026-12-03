@@ -25,9 +25,7 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 
 ## 使用方法
 
-### GUI（WPF / .NET 11）
-
-GUI 为 Windows x64 自包含单文件 `Zeitlind_v<version>_Release_desktop.exe`。首次启动时会将 WPF 依赖解压到本机临时缓存。
+从 Release 下载 Windows x64 自包含单文件 `Zeitlind_v<version>_Release_desktop.exe`。首次启动时会将 WPF 依赖解压到本机临时缓存。
 
 1. 完全退出需要导出的游戏，双击 GUI EXE，允许启动时的 Windows 管理员权限请求。
 2. 在游戏列表中点击“导出成就”。列表显示注册表检测到的绝区零、崩坏：星穹铁道和原神国服，可点击“刷新列表”重新检测。
@@ -36,46 +34,6 @@ GUI 为 Windows x64 自包含单文件 `Zeitlind_v<version>_Release_desktop.exe`
 5. 选择导出格式并点击“保存文件”。结果写入 EXE 旁边的 `Exports` 文件夹，可直接打开输出目录；保存失败时数据仍保留在当前窗口，可以重试。
 
 连接游戏、准备读取和等待登录会显示不同进度；连接等待上限为 30 秒，连接后读取组件的就绪等待上限为 135 秒。等待用户登录和完整成就数据期间可随时取消。点击取消或关闭窗口后，程序会先结束本次采集并清理临时资源。
-
-### CLI
-
-CLI继续作为独立的 NativeAOT 单 EXE 提供，文件名为 `Zeitlind_v<version>_Release_cli.exe`。Release 用于日常导出；Debug 保留更详细的诊断日志。参数与交互菜单保留：
-
-1. 完全退出正在运行的游戏。
-2. 双击运行本程序。
-3. 在游戏菜单中选择注册表检测到的安装，或选择需要导出成就的游戏。菜单会直接显示每款游戏的注册表检测状态。
-4. 同意程序请求的 Windows 管理员权限。Zeitlind 会在提权后保留已选择的游戏、导出格式和输出目录。
-5. 正常登录并进入所选游戏。Zeitlind 从启动后新增的本地游戏日志确认当前 UID，并从 Hook 捕获的明文包中识别完整成就响应；两者都取得后会请求本次启动的游戏正常退出，10 秒内没有退出时才会强制关闭该游戏及其子进程。
-6. 选择需要导出的格式：备份、Liyin 或 UIAF。原神提供备份、正式 UIAF v1.1 和实验性 UIAF v1.2，没有 Liyin。
-7. 导出成功后按 Enter 退出。等待成就数据时可按 `Ctrl+C` 取消。
-
-```powershell
-# 指定游戏目录
-.\Zeitlind_v<version>_Release_cli.exe --game "D:\Games\ZenlessZoneZero Game"
-
-# 直接指定 EXE
-.\Zeitlind_v<version>_Release_cli.exe --game "D:\Games\Star Rail\Games\StarRail.exe"
-
-# 原神国服
-.\Zeitlind_v<version>_Release_cli.exe --game "D:\Games\Genshin Impact Game\YuanShen.exe" --format uiaf
-
-# 非交互导出；目标目录不存在时会自动创建
-.\Zeitlind_v<version>_Release_cli.exe --game "D:\Games\Star Rail\Games\StarRail.exe" `
-  --format liyin `
-  --output "D:\AchievementBackups\"
-```
-
-完整参数：
-
-```text
-Zeitlind.exe [--game "游戏目录或 exe 路径"]
-              [--format backup|liyin|uiaf|uiaf12]
-              [--output "输出目录"]
-Zeitlind.exe --help
-Zeitlind.exe --version
-```
-
-如果没有 `--game`，交互模式显示游戏选择菜单；输入被重定向时，注册表必须恰好检测到一款游戏，否则需要显式传入 `--game`。`--output` 默认为启动 Zeitlind 时的当前目录；目录不存在时会创建。
 
 ## 游戏识别与兼容性检查
 
@@ -90,14 +48,8 @@ Zeitlind.exe --version
 从源码构建需要 `global.json` 指定的 .NET 11 SDK。构建原生 Hook 还需要 Visual Studio 的 C++ 桌面开发工具链和 Windows SDK。
 
 ```powershell
-# 单独发布 Desktop 单 EXE，先构建三个原生 Hook
+# 发布 Desktop 单 EXE，先构建三个原生 Hook
 .\build-desktop.ps1
-
-# 构建全部 GitHub 发布产物：CLI Release、CLI Debug、Desktop Release
-.\build-all.ps1
-
-# 单独构建 CLI 的 Release 和 Debug 版本
-.\build.ps1
 
 # 只改界面或共享 Host 代码时，复用已有 Hook，仅重新发布 Desktop
 .\build-desktop.ps1 -SkipHookBuild
@@ -109,7 +61,7 @@ Zeitlind.exe --version
 dotnet build .\Zeitlind.slnx -c Release
 ```
 
-GUI位于 `artifacts\desktop\Zeitlind_v<version>_Release_desktop.exe`，CLI 位于 `artifacts\build`。
+发布产物位于 `artifacts\desktop\Zeitlind_v<version>_Release_desktop.exe`。
 
 ## 导出格式
 
@@ -138,7 +90,7 @@ ZZZ、星铁和原神共用 GitHub Actions 工作流 `Check Achievement Metadata
 
 项目设计参考了 [Yae](https://github.com/HolographicHat/Yae)。感谢 HolographicHat 与 Yae 项目贡献者提供的实现思路。
 
-绝区零元数据来自 [zzz.liyin.space](https://github.com/Ticca-Liyin/zzz.liyin.space)，星铁元数据来自 [liyin.space](https://github.com/Ticca-Liyin/liyin.space)，原神成就目录来自 [Yae `schicksal/metadata`](https://github.com/HolographicHat/Yae/blob/master/YaeAchievement/src/GlobalVars.cs)。实验性成就交换格式参考 [UIAF](https://uigf.org/zh/standards/uiaf.html) 及其多游戏分组思路，[提案链接](https://github.com/orgs/UIGF-org/discussions/18)。原神 `--format uiaf` 仍导出正式 UIAF v1.1；`--format uiaf12` 为带 UID 的实验性 v1.2。
+绝区零元数据来自 [zzz.liyin.space](https://github.com/Ticca-Liyin/zzz.liyin.space)，星铁元数据来自 [liyin.space](https://github.com/Ticca-Liyin/liyin.space)，原神成就目录来自 [Yae `schicksal/metadata`](https://github.com/HolographicHat/Yae/blob/master/YaeAchievement/src/GlobalVars.cs)。实验性成就交换格式参考 [UIAF](https://uigf.org/zh/standards/uiaf.html) 及其多游戏分组思路，[提案链接](https://github.com/orgs/UIGF-org/discussions/18)。原神可导出正式 UIAF v1.1 和带 UID 的实验性 UIAF v1.2。
 
 应用图标来自 [@whitia100 在 X 发布的插画](https://x.com/whitia100/status/2044419772742553619)
 

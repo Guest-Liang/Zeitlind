@@ -20,7 +20,7 @@ internal sealed class AchievementCapture(
 
     public async Task<ExportResult> SaveAsync(
         ExportFormatOption format,
-        string? outputDirectory,
+        string outputDirectory,
         CancellationToken cancellationToken = default
     )
     {
