@@ -220,7 +220,6 @@ jobs:
               echo "Version 表示成就目录快照版本，不表示每项成就的首次上线版本。仅同步成就目录，不导入 Yae 的协议字段号或原生偏移。"
             fi
             echo
-            echo "合并前必须确认新增版本已经进入${GAME_NAME}国服正式客户端。本 workflow 不会自动合并 PR，也不会自动发布 Zeitlind。"
           } > "$body"
 
           open_pr="$(
