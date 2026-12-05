@@ -161,7 +161,7 @@ internal static unsafe class GenshinPacketFrameParser
     private static bool TryReadVarint(ReadOnlySpan<byte> span, ref int offset, out ulong value)
     {
         value = 0;
-        for (var i = 0; i < 8; i++)
+        for (var i = 0; i < 10; i++)
         {
             if (offset >= span.Length)
             {
@@ -169,6 +169,11 @@ internal static unsafe class GenshinPacketFrameParser
             }
 
             var b = span[offset++];
+            if (i == 9 && b > 1)
+            {
+                return false;
+            }
+
             value |= (ulong)(b & 0x7F) << (i * 7);
             if (b < 0x80)
             {

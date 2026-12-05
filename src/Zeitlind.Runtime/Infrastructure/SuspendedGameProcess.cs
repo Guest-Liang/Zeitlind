@@ -184,14 +184,14 @@ internal sealed class SuspendedGameProcess : IDisposable
             using var process = Process.GetProcessById(ProcessId);
             closeRequested = process.CloseMainWindow();
         }
-        catch (ArgumentException) when (HasExited())
+        catch (Exception exception) when ((exception is ArgumentException or InvalidOperationException) && HasExited())
         {
             return true;
         }
 
         if (!closeRequested)
         {
-            return false;
+            return HasExited();
         }
 
         using var timeoutCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

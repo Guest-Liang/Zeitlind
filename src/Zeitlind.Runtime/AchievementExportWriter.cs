@@ -1,3 +1,4 @@
+using System.Globalization;
 using Zeitlind.Core.Achievements;
 using Zeitlind.Formats;
 using Zeitlind.Formats.Backup;
@@ -19,7 +20,9 @@ internal static class AchievementExportWriter
         CancellationToken cancellationToken
     )
     {
-        var stamp = snapshot.CapturedAt.ToOffset(AchievementTimestamp.ChinaStandardOffset).ToString("yyyyMMdd-HHmmss");
+        var stamp = snapshot
+            .CapturedAt.ToOffset(AchievementTimestamp.ChinaStandardOffset)
+            .ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
         var fileName = $"Zeitlind-{module.Descriptor.Id}-{format.FileNameSegment}-{stamp}.json";
         var (content, filteredCount, detail) =

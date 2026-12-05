@@ -85,6 +85,7 @@ internal static class AchievementFieldInference
         uint idFieldNumber,
         uint? finishTimestampFieldNumber,
         bool useKnownHint,
+        bool isExactKnownProfile,
         uint profileStatusFieldNumber,
         uint profileProgressFieldNumber
     )
@@ -94,6 +95,7 @@ internal static class AchievementFieldInference
             idFieldNumber,
             finishTimestampFieldNumber,
             useKnownHint,
+            isExactKnownProfile,
             profileStatusFieldNumber
         );
 
@@ -121,6 +123,7 @@ internal static class AchievementFieldInference
         uint idFieldNumber,
         uint? finishTimestampFieldNumber,
         bool useKnownHint,
+        bool isExactKnownProfile,
         uint profileStatusFieldNumber
     )
     {
@@ -138,6 +141,8 @@ internal static class AchievementFieldInference
                 continue;
             }
 
+            var isKnownStatusField = useKnownHint && fieldNumber == profileStatusFieldNumber;
+            var maximumValue = isKnownStatusField ? uint.MaxValue : byte.MaxValue;
             var observed = 0;
             var values = new uint[rows.Count];
             var valid = true;
@@ -150,8 +155,6 @@ internal static class AchievementFieldInference
                 }
 
                 observed++;
-                var maximumValue =
-                    useKnownHint && fieldNumber == profileStatusFieldNumber ? uint.MaxValue : byte.MaxValue;
                 if (rawValue > maximumValue)
                 {
                     valid = false;
@@ -167,6 +170,11 @@ internal static class AchievementFieldInference
             }
 
             var distinct = values.Distinct().Count();
+            if (distinct == 1 && isExactKnownProfile && isKnownStatusField && values[0] is >= 1 and <= 3)
+            {
+                return fieldNumber;
+            }
+
             if (distinct is < 2 or > 16)
             {
                 continue;
@@ -192,7 +200,7 @@ internal static class AchievementFieldInference
             }
 
             var score = correctlySeparated * 10_000L + observed * 10L - distinct;
-            if (useKnownHint && fieldNumber == profileStatusFieldNumber)
+            if (isKnownStatusField)
             {
                 // 这仅用于提示字段位置。数值会按观测到的原始值保留，
                 // 并由各输出格式自行解释。

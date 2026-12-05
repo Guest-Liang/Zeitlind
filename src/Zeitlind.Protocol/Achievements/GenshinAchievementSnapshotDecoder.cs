@@ -59,6 +59,7 @@ public sealed class GenshinAchievementSnapshotDecoder
                 idFieldNumber,
                 finishTimestampFieldNumber,
                 usesKnownRecordShape,
+                isExactKnownProfile,
                 profile.StatusFieldNumber,
                 profile.ProgressFieldNumber
             );

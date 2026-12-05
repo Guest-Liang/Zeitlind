@@ -27,5 +27,4 @@ internal sealed record RegistryGameStatus(
             RegistryGameState.ReadFailed => $"读取失败：{Error}",
             _ => throw new InvalidOperationException("未知注册表检测状态"),
         };
-    public string MenuText => $"{Module.Descriptor.DisplayName}（注册表：{Description}）";
 }

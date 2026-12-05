@@ -25,12 +25,7 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 
 ## 使用方法
 
-Release 提供两个 Windows x64 单文件，选择其中一个下载即可。
-
-| 后缀 | 适用范围 |
-| --- | --- |
-| `with-dotnet11-runtime.exe` | 自包含版，内置 .NET 11 Desktop Runtime。 |
-| `` | 精简版，适合已安装 [.NET 11 Desktop Runtime（Windows x64）](https://dotnet.microsoft.com/en-us/download/dotnet/11.0) 的用户。 |
+请前往 [GitHub Releases](https://github.com/Guest-Liang/Zeitlind/releases/latest) 下载，版本选择说明见 Release 正文。
 
 首次启动时，程序会把包内依赖解压到本机临时缓存。
 
@@ -87,9 +82,9 @@ dotnet build .\Zeitlind.slnx -c Release
 
 ## 成就目录更新
 
-ZZZ、星铁和原神共用 GitHub Actions 工作流 `Check Achievement Metadata`（`.github/workflows/update-metadata.yaml`），每天北京时间 10:17 通过矩阵分别检查三款游戏，也可在 Actions 页面手动运行。有变化时为对应游戏创建或更新独立 PR，供人工核对后合并。每款游戏沿用原来的更新分支，一款游戏检查失败不会取消其他游戏的检查。
+GitHub Actions 的成就元数据工作流（`.github/workflows/update-metadata.yaml`）每天北京时间 10:17 并行检查绝区零、星铁和原神，也可手动运行。一次运行发现的目录更新会进入同一个 PR，供人工核对后合并。个别游戏检查失败时，其他游戏的结果仍可进入 PR。
 
-元数据有实际变动时，PR 也会把默认分支中 `ApplicationBuildInfo.Version` 的 Patch 加 1，例如 `3.5.9 → 3.5.10`。
+汇总 PR 按默认分支的 `ApplicationBuildInfo.Version` 加一次 Patch，例如 `3.5.9 → 3.5.10`。同次运行更新多个游戏，使用同一个新版本。
 
 绝区零和星铁各自比较 Liyin 的 GitHub 和网站目录，按目录内最高 `Version` 的数字大小选源，同版优先 GitHub。单个来源下载或校验失败时使用另一个有效来源。候选的版本需达到本地版本，条目数需至少为本地目录的 80%。两个来源都不可用时检查失败。Actions 摘要和 PR 会记录来源比较、所选 URL、SHA-256，以及适用的 GitHub commit/blob。两站的当前目录都位于 `/jsons/`。
 

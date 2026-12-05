@@ -11,119 +11,64 @@ permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: update-achievement-metadata
+  cancel-in-progress: false
+
 jobs:
-  check:
-    name: Check ${{ matrix.label }} metadata
+  update:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - game: zzz
-            game_name: 绝区零
-            label: ZZZ Liyin
-            source: liyin
-            repository: Ticca-Liyin/zzz.liyin.space
-            updater: tools/update-liyin-metadata.py
-            metadata_file: ZzzAchievementInfo.json
-          - game: hsr
-            game_name: 崩坏：星穹铁道
-            label: HSR Liyin
-            source: liyin
-            repository: Ticca-Liyin/liyin.space
-            updater: tools/update-liyin-metadata.py
-            metadata_file: HsrAchievementInfo.json
-          - game: genshin
-            game_name: 原神
-            label: Genshin Yae
-            source: yae
-            updater: tools/update-genshin-metadata.py
-            metadata_file: GenshinAchievementInfo.json
-    concurrency:
-      # 沿用原工作流的分组，同一游戏串行，不同游戏互不阻塞。
-      group: update-${{ matrix.game }}-${{ matrix.source }}-achievement-metadata
-      cancel-in-progress: false
     env:
-      METADATA_GAME: ${{ matrix.game }}
-      GAME_NAME: ${{ matrix.game_name }}
-      CATALOG_LABEL: ${{ matrix.label }}
-      SOURCE_KIND: ${{ matrix.source }}
-      UPDATER: ${{ matrix.updater }}
-      UPSTREAM_REPOSITORY: ${{ matrix.repository }}
-      METADATA_PATH: src/Zeitlind.Protocol/Metadata/${{ matrix.metadata_file }}
+      BASE_BRANCH: ${{ github.event.repository.default_branch }}
+      METADATA_DIR: src/Zeitlind.Protocol/Metadata
       APPLICATION_VERSION_PATH: src/Zeitlind.Runtime/ApplicationBuildInfo.cs
-      UPDATE_BRANCH: automation/update-${{ matrix.game }}-${{ matrix.source }}-achievement-metadata
+      UPDATE_BRANCH: automation/update-achievement-metadata
 
     steps:
       - name: Checkout default branch
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ env.BASE_BRANCH }}
           fetch-depth: 0
 
-      - name: Keep the default branch metadata inputs
-        id: baseline
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          # An existing metadata PR may predate the current updater script.
-          cp -- "$UPDATER" "$RUNNER_TEMP/update-metadata.py"
-          base_commit="$(git rev-parse HEAD)"
-          echo "commit=$base_commit" >> "$GITHUB_OUTPUT"
-
-      - name: Continue an existing update pull request
+      - name: Keep pending catalog updates
+        id: pending
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
-          latest_pr="$(
-            gh pr list \
-              --repo "$GITHUB_REPOSITORY" \
-              --state all \
-              --head "$UPDATE_BRANCH" \
-              --search 'sort:created-desc' \
-              --limit 1 \
-              --json number,state \
-              --jq '.[0] // {}'
+          open_pr="$(
+            gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" \
+              --state open --head "$UPDATE_BRANCH" --limit 1 --json number \
+              --jq '.[0].number // empty'
           )"
-          pr_number="$(jq -r '.number // empty' <<< "$latest_pr")"
-          pr_state="$(jq -r '.state // empty' <<< "$latest_pr")"
-
-          if [[ "$pr_state" == "OPEN" ]]; then
-            open_pr="$pr_number"
-          else
-            open_pr=""
-          fi
-
-          if [[ "$pr_state" == "MERGED" ]]; then
-            remote_branch="$(
-              git ls-remote \
-                --heads origin "refs/heads/$UPDATE_BRANCH"
-            )"
-            if [[ -n "$remote_branch" ]]; then
-              git push origin --delete "$UPDATE_BRANCH"
-              echo \
-                "Deleted $UPDATE_BRANCH after merged pull request #$pr_number." \
-                >> "$GITHUB_STEP_SUMMARY"
-            fi
-          fi
-
+          ref="refs/heads/$UPDATE_BRANCH"
+          pending_base=""
           if [[ -n "$open_pr" ]]; then
-            git fetch \
-              origin \
-              "refs/heads/$UPDATE_BRANCH:refs/remotes/origin/$UPDATE_BRANCH"
-            git switch \
-              --force-create \
-              "$UPDATE_BRANCH" \
-              "refs/remotes/origin/$UPDATE_BRANCH"
+            git fetch --no-tags origin "$ref"
+            remote_sha="$(git rev-parse FETCH_HEAD)"
+            pending_base="$(git merge-base HEAD "$remote_sha")"
+            for path in "$METADATA_DIR/"*AchievementInfo.json; do
+              # 主干已经改过该目录时，以主干的内容作为检查基线。
+              if git diff --quiet "$pending_base" HEAD -- "$path"; then
+                git restore --source="$remote_sha" --worktree -- "$path"
+              fi
+            done
+          else
+            remote_line="$(git ls-remote --heads origin "$ref")"
+            remote_sha="${remote_line%%[[:space:]]*}"
           fi
 
+          {
+            echo "pr=$open_pr"
+            echo "head=$remote_sha"
+            echo "base=$pending_base"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Download, validate, and compare metadata
+      - name: Check all catalogs in parallel
         id: metadata
         shell: bash
         env:
@@ -131,22 +76,51 @@ jobs:
         run: |
           set -euo pipefail
 
-          args=(
-            --output "$METADATA_PATH"
-            --github-output "$GITHUB_OUTPUT"
-            --summary "$GITHUB_STEP_SUMMARY"
-          )
-          if [[ "$SOURCE_KIND" == "liyin" ]]; then
-            args+=(--game "$METADATA_GAME")
-          fi
-          python3 "$RUNNER_TEMP/update-metadata.py" "${args[@]}"
+          reports="$RUNNER_TEMP/metadata-reports"
+          mkdir -p "$reports"
 
-      - name: Bump Zeitlind patch version
+          check_catalog() {
+            local game="$1" updater="$2" file="$3"
+            shift 3
+            python3 "$updater" --output "$METADATA_DIR/$file" \
+              --summary "$reports/$game.md" "$@" > "$reports/$game.log" 2>&1
+          }
+
+          games=(ZZZ HSR Genshin)
+          check_catalog ZZZ tools/update-liyin-metadata.py ZzzAchievementInfo.json --game zzz &
+          pids=("$!")
+          check_catalog HSR tools/update-liyin-metadata.py HsrAchievementInfo.json --game hsr &
+          pids+=("$!")
+          check_catalog Genshin tools/update-genshin-metadata.py GenshinAchievementInfo.json &
+          pids+=("$!")
+
+          failures=()
+          for index in "${!games[@]}"; do
+            game="${games[index]}"
+            if ! wait "${pids[index]}"; then
+              failures+=("$game")
+              printf '## %s\n\n目录检查失败，详见 Actions 日志。\n' "$game" > "$reports/$game.md"
+            fi
+            echo "::group::Check $game metadata"
+            cat "$reports/$game.log"
+            echo "::endgroup::"
+            cat "$reports/$game.md" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          done
+
+          changed=false
+          if ! git diff --quiet -- "$METADATA_DIR"; then
+            changed=true
+          fi
+          {
+            echo "changed=$changed"
+            echo "failed=${failures[*]}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Bump Zeitlind patch version once
         id: app_version
         if: ${{ steps.metadata.outputs.changed == 'true' }}
         shell: bash
-        env:
-          BASE_COMMIT: ${{ steps.baseline.outputs.commit }}
         run: |
           set -euo pipefail
 
@@ -154,161 +128,90 @@ jobs:
           import os
           from pathlib import Path
           import re
-          import subprocess
 
           path = Path(os.environ["APPLICATION_VERSION_PATH"])
-          base = subprocess.check_output(
-              ["git", "show", f"{os.environ['BASE_COMMIT']}:{path.as_posix()}"]
-          ).decode("utf-8")
-          current = path.read_bytes().decode("utf-8")
-          declaration = re.compile(
+          source = path.read_bytes().decode("utf-8")
+          versions = list(re.finditer(
               r'^[ \t]*public\s+const\s+string\s+Version\s*=\s*"'
               r'([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)"\s*;',
+              source,
               re.MULTILINE,
-          )
-          base_versions = list(declaration.finditer(base))
-          current_versions = list(declaration.finditer(current))
-          if len(base_versions) != 1 or len(current_versions) != 1:
+          ))
+          if len(versions) != 1:
               raise SystemExit(f"Expected exactly one valid version constant in {path}.")
 
-          old_version = base_versions[0].group(1)
+          version = versions[0]
+          old_version = version.group(1)
           core, separator, prerelease = old_version.partition("-")
           major, minor, patch = core.split(".")
           new_version = f"{major}.{minor}.{int(patch) + 1}{separator}{prerelease}"
-          start, end = current_versions[0].span(1)
-          path.write_bytes(f"{current[:start]}{new_version}{current[end:]}".encode("utf-8"))
+          start, end = version.span(1)
+          path.write_bytes(f"{source[:start]}{new_version}{source[end:]}".encode("utf-8"))
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               print(f"old_version={old_version}", file=output)
               print(f"new_version={new_version}", file=output)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              print(f"\nZeitlind 版本从 {old_version} 提升到 {new_version}。\n", file=summary)
           PY
 
-      - name: Commit and push metadata update
-        if: steps.metadata.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          git diff --check
-          if [[ "$(git branch --show-current)" != "$UPDATE_BRANCH" ]]; then
-            git switch --force-create "$UPDATE_BRANCH"
-          fi
-          git config user.name "github-actions[bot]"
-          git config \
-            user.email \
-            "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "$METADATA_PATH" "$APPLICATION_VERSION_PATH"
-          git commit -m "chore: update $CATALOG_LABEL achievement metadata"
-
-          remote_line="$(
-            git ls-remote \
-              --heads origin "refs/heads/$UPDATE_BRANCH"
-          )"
-          remote_sha="${remote_line%%[[:space:]]*}"
-          remote_ref="refs/heads/$UPDATE_BRANCH"
-          if [[ -n "$remote_sha" ]]; then
-            git push \
-              --force-with-lease="$remote_ref:$remote_sha" \
-              origin "HEAD:$remote_ref"
-          else
-            git push \
-              --set-upstream \
-              origin "HEAD:$remote_ref"
-          fi
-
-      - name: Create or update pull request
-        if: steps.metadata.outputs.changed == 'true'
+      - name: Publish one metadata pull request
+        if: ${{ steps.metadata.outputs.changed == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_BRANCH: ${{ github.event.repository.default_branch }}
-          OLD_COUNT: ${{ steps.metadata.outputs.old_count }}
-          NEW_COUNT: ${{ steps.metadata.outputs.new_count }}
-          OLD_VERSION: ${{ steps.metadata.outputs.old_version }}
-          NEW_VERSION: ${{ steps.metadata.outputs.new_version }}
+          OPEN_PR: ${{ steps.pending.outputs.pr }}
+          REMOTE_SHA: ${{ steps.pending.outputs.head }}
+          PENDING_BASE: ${{ steps.pending.outputs.base }}
           OLD_APP_VERSION: ${{ steps.app_version.outputs.old_version }}
           NEW_APP_VERSION: ${{ steps.app_version.outputs.new_version }}
-          ADDED_COUNT: ${{ steps.metadata.outputs.added_count }}
-          REMOVED_COUNT: ${{ steps.metadata.outputs.removed_count }}
-          MODIFIED_COUNT: ${{ steps.metadata.outputs.modified_count }}
-          SOURCE_URL: ${{ steps.metadata.outputs.source_url }}
-          SOURCE_SHA256: ${{ steps.metadata.outputs.source_sha256 }}
-          SOURCE_COMMIT: ${{ steps.metadata.outputs.source_commit }}
-          SOURCE_BLOB: ${{ steps.metadata.outputs.source_blob }}
-          SOURCE_COMPARISON: ${{ steps.metadata.outputs.source_comparison }}
         run: |
           set -euo pipefail
 
-          title="chore: update $CATALOG_LABEL achievement metadata to $NEW_VERSION"
-          body="$RUNNER_TEMP/metadata-pull-request.md"
-          {
-            cat <<EOF
-          此 PR 由每日${GAME_NAME}成就元数据检查自动生成，数据来源为 $CATALOG_LABEL。
-
-          | 项目 | 旧值 | 新值 |
-          |---|---:|---:|
-          | 目录最高版本 | $OLD_VERSION | $NEW_VERSION |
-          | Zeitlind 版本 | $OLD_APP_VERSION | $NEW_APP_VERSION |
-          | 条目数 | $OLD_COUNT | $NEW_COUNT |
-
-          - 新增：$ADDED_COUNT
-          - 删除：$REMOVED_COUNT
-          - 修改：$MODIFIED_COUNT
-          - 上游数据：[$SOURCE_URL]($SOURCE_URL)
-          EOF
-            if [[ -n "$SOURCE_COMPARISON" ]]; then
-              echo "- 数据源比较：$SOURCE_COMPARISON"
-            fi
-            if [[ -n "$SOURCE_COMMIT" ]]; then
-              echo "- 上游提交：[$SOURCE_COMMIT](https://github.com/$UPSTREAM_REPOSITORY/commit/$SOURCE_COMMIT)"
-              echo "- 上游 Git blob：\`$SOURCE_BLOB\`"
-            fi
-            if [[ -n "$SOURCE_SHA256" ]]; then
-              echo "- 上游数据 SHA-256：\`$SOURCE_SHA256\`"
-            fi
-            if [[ "$SOURCE_KIND" == "yae" ]]; then
-              echo
-              echo "Version 表示成就目录快照版本，不表示每项成就的首次上线版本。仅同步成就目录，不导入 Yae 的协议字段号或原生偏移。"
-            fi
-            echo
-          } > "$body"
-
-          open_pr="$(
-            gh pr list \
-              --repo "$GITHUB_REPOSITORY" \
-              --state open \
-              --head "$UPDATE_BRANCH" \
-              --json number \
-              --jq '.[0].number'
-          )"
-
-          if [[ -n "$open_pr" ]]; then
-            gh pr edit \
-              "$open_pr" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "$title" \
-              --body-file "$body"
-            pr_url="$(
-              gh pr view \
-                "$open_pr" \
-                --repo "$GITHUB_REPOSITORY" \
-                --json url \
-                --jq '.url'
-            )"
-          else
-            if ! pr_url="$(
-              gh pr create \
-                --repo "$GITHUB_REPOSITORY" \
-                --base "$BASE_BRANCH" \
-                --head "$UPDATE_BRANCH" \
-                --title "$title" \
-                --body-file "$body"
-            )"; then
-              echo "Enable Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests." >&2
-              exit 1
-            fi
+          if [[ -n "$OPEN_PR" && "$PENDING_BASE" == "$(git rev-parse HEAD)" ]] \
+            && git diff --quiet "$REMOTE_SHA" -- "$METADATA_DIR" "$APPLICATION_VERSION_PATH"; then
+            echo "现有 PR #$OPEN_PR 已包含当前目录更新和版本 $NEW_APP_VERSION。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
 
-          echo "Pull request: $pr_url" >> "$GITHUB_STEP_SUMMARY"
+          title="chore: update achievement metadata for v$NEW_APP_VERSION"
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$METADATA_DIR/"*AchievementInfo.json "$APPLICATION_VERSION_PATH"
+          git commit -m "$title"
+
+          ref="refs/heads/$UPDATE_BRANCH"
+          git push --force-with-lease="$ref:$REMOTE_SHA" origin "HEAD:$ref"
+
+          body="$RUNNER_TEMP/metadata-pull-request.md"
+          {
+            printf '本次成就目录更新汇总到同一个 PR，供人工核对后合并。\n\n'
+            printf 'Zeitlind 版本 %s → %s。\n\n' "$OLD_APP_VERSION" "$NEW_APP_VERSION"
+            for game in ZZZ HSR Genshin; do
+              cat "$RUNNER_TEMP/metadata-reports/$game.md"
+              echo
+            done
+          } > "$body"
+
+          if [[ -n "$OPEN_PR" ]]; then
+            gh pr edit "$OPEN_PR" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body"
+            pr_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$OPEN_PR"
+          else
+            pr_url="$(
+              gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" \
+                --head "$UPDATE_BRANCH" --title "$title" --body-file "$body"
+            )"
+          fi
+
+          {
+            echo "Zeitlind 版本 $OLD_APP_VERSION → $NEW_APP_VERSION。"
+            echo "Pull request: $pr_url"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report failed checks
+        if: ${{ steps.metadata.outputs.failed != '' }}
+        shell: bash
+        env:
+          FAILED_GAMES: ${{ steps.metadata.outputs.failed }}
+        run: |
+          echo "Metadata checks failed: $FAILED_GAMES" >&2
+          exit 1

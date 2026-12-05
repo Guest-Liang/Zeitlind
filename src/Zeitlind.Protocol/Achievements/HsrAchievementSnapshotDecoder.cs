@@ -54,6 +54,7 @@ public sealed class HsrAchievementSnapshotDecoder
                 idFieldNumber,
                 finishTimestampFieldNumber,
                 usesKnownRecordShape,
+                isExactKnownProfile,
                 profile.StatusFieldNumber,
                 profile.ProgressFieldNumber
             );

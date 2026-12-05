@@ -69,7 +69,7 @@ internal sealed class GiCnGameModule : IGameModule
             ),
             ExportTarget.UiafV12 => GenshinUiafV12Exporter.Serialize(snapshot, uid, out exportedCount),
             ExportTarget.Liyin => throw new InvalidDataException(
-                "原神国服不支持 Liyin 导出，请使用 backup、uiaf 或 uiaf12"
+                "原神国服不支持 Liyin 导出，请选择成就数据备份、UIAF v1.1 或实验性 UIAF v1.2。"
             ),
             _ => throw new ArgumentOutOfRangeException(nameof(target), target, "未知导出目标"),
         };
