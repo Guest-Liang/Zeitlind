@@ -83,7 +83,8 @@ jobs:
             local game="$1" updater="$2" file="$3"
             shift 3
             python3 "$updater" --output "$METADATA_DIR/$file" \
-              --summary "$reports/$game.md" "$@" > "$reports/$game.log" 2>&1
+              --summary "$reports/$game.md" --source-summary "$reports/$game-sources.md" \
+              "$@" > "$reports/$game.log" 2>&1
           }
 
           games=(ZZZ HSR Genshin)
@@ -100,6 +101,7 @@ jobs:
             if ! wait "${pids[index]}"; then
               failures+=("$game")
               printf '## %s\n\n目录检查失败，详见 Actions 日志。\n' "$game" > "$reports/$game.md"
+              cp "$reports/$game.md" "$reports/$game-sources.md"
             fi
             echo "::group::Check $game metadata"
             cat "$reports/$game.log"
@@ -166,31 +168,37 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ -n "$OPEN_PR" && "$PENDING_BASE" == "$(git rev-parse HEAD)" ]] \
-            && git diff --quiet "$REMOTE_SHA" -- "$METADATA_DIR" "$APPLICATION_VERSION_PATH"; then
-            echo "现有 PR #$OPEN_PR 已包含当前目录更新和版本 $NEW_APP_VERSION。" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
           title="chore: update achievement metadata for v$NEW_APP_VERSION"
-          git diff --check
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- "$METADATA_DIR/"*AchievementInfo.json "$APPLICATION_VERSION_PATH"
-          git commit -m "$title"
-
-          ref="refs/heads/$UPDATE_BRANCH"
-          git push --force-with-lease="$ref:$REMOTE_SHA" origin "HEAD:$ref"
+          git diff --cached --check
 
           body="$RUNNER_TEMP/metadata-pull-request.md"
           {
             printf '本次成就目录更新汇总到同一个 PR，供人工核对后合并。\n\n'
             printf 'Zeitlind 版本 %s → %s。\n\n' "$OLD_APP_VERSION" "$NEW_APP_VERSION"
+            python3 tools/metadata_summary.py "$METADATA_DIR"
+            printf '\n<details>\n<summary>本次检查的上游来源</summary>\n\n'
             for game in ZZZ HSR Genshin; do
-              cat "$RUNNER_TEMP/metadata-reports/$game.md"
+              cat "$RUNNER_TEMP/metadata-reports/$game-sources.md"
               echo
             done
+            echo '</details>'
           } > "$body"
+
+          if [[ -n "$OPEN_PR" && "$PENDING_BASE" == "$(git rev-parse HEAD)" ]] \
+            && git diff --cached --quiet "$REMOTE_SHA" -- "$METADATA_DIR" "$APPLICATION_VERSION_PATH"; then
+            current_body="$(gh pr view "$OPEN_PR" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+            if [[ "$current_body" == "$(<"$body")" ]]; then
+              echo "现有 PR #$OPEN_PR 已包含当前目录更新和版本 $NEW_APP_VERSION。" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "$title"
+            ref="refs/heads/$UPDATE_BRANCH"
+            git push --force-with-lease="$ref:$REMOTE_SHA" origin "HEAD:$ref"
+          fi
 
           if [[ -n "$OPEN_PR" ]]; then
             gh pr edit "$OPEN_PR" --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body"

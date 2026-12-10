@@ -3,4 +3,5 @@ obj/
 .vs/
 .idea/
 artifacts/
+/tools/__pycache__/
 docs/*

@@ -16,7 +16,7 @@ internal sealed class AchievementCapture(
     public ulong? Uid => uid;
     public int RecordCount => snapshot.Records.Count;
     public int CompletedCount => snapshot.Records.Count(static record => record.IsCompleted);
-    public ExportFormatOption[] Formats => ExportFormats.For(module);
+    public ExportFormatOption[] Formats => ExportFormats.For(module.Descriptor.Kind, uid);
 
     public async Task<ExportResult> SaveAsync(
         ExportFormatOption format,

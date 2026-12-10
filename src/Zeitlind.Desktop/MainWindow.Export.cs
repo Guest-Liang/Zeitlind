@@ -54,6 +54,10 @@ public partial class MainWindow
             if (_operationCancellation == cancellation && !cancellation.IsCancellationRequested)
             {
                 SetStatus("正在导出", update.Message);
+                if (update.Stage is ExportStage.ConfirmingAccount or ExportStage.ClosingGame)
+                {
+                    CancelButton.Content = "结束等待";
+                }
             }
         });
         try
@@ -70,7 +74,7 @@ public partial class MainWindow
             FormatSelector.ItemsSource = _capture.Formats;
             FormatSelector.SelectedIndex = 0;
             SavePanel.Visibility = Visibility.Visible;
-            var uid = _capture.Uid?.ToString() ?? "未确认（需要 UID 的字段将保存为 null）";
+            var uid = _capture.Uid?.ToString() ?? "未确认（下方列出本次可保存的格式）";
             SetStatus(
                 "成就读取完成",
                 $"{_capture.GameName} · UID {uid}\n共 {_capture.RecordCount} 条成就，已完成 {_capture.CompletedCount} 条。请选择格式并保存。"
@@ -133,7 +137,7 @@ public partial class MainWindow
     {
         _operationCancellation?.Cancel();
         CancelButton.IsEnabled = false;
-        SetStatus("正在取消", "正在结束本次操作并清理临时资源，请稍候…");
+        SetStatus("正在结束操作", "正在清理本次操作的临时资源，请稍候…");
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
@@ -152,6 +156,7 @@ public partial class MainWindow
     {
         var cancellation = new CancellationTokenSource();
         _operationCancellation = cancellation;
+        CancelButton.Content = "取消";
         SetBusy(true);
         return cancellation;
     }

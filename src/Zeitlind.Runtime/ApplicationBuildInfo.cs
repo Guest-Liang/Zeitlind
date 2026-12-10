@@ -2,7 +2,7 @@ namespace Zeitlind.Runtime;
 
 internal static class ApplicationBuildInfo
 {
-    public const string Version = "3.5.3";
+    public const string Version = "3.5.4";
     public const string Copyright = "Copyright © 2026 GuestLiang";
     public const string RepositoryUrl = "https://github.com/Guest-Liang/Zeitlind";
 

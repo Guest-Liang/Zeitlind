@@ -18,8 +18,6 @@ internal abstract class GameCaptureAdapterBase(
 
     public abstract string StartInstruction { get; }
 
-    public virtual bool CanExportWithoutConfirmedUid => false;
-
     protected abstract AchievementCandidateDiagnostic? BestCandidate { get; }
 
     protected virtual string? ProtocolHint => null;

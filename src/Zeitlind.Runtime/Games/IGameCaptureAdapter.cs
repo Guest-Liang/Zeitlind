@@ -8,8 +8,6 @@ internal interface IGameCaptureAdapter
 {
     string StartInstruction { get; }
 
-    bool CanExportWithoutConfirmedUid => false;
-
     void OnHookReady(HookReadyMessage message);
 
     void ObservePacket(CapturedPacket packet) { }

@@ -50,32 +50,12 @@ jobs:
           REQUESTED_VERSION: ${{ inputs.version || github.ref_name }}
         run: |
           $ErrorActionPreference = 'Stop'
+          . .\tools\build-common.ps1
 
           $version = $env:REQUESTED_VERSION.Trim()
-          if ($version -notmatch '^v[0-9A-Za-z][0-9A-Za-z._-]*$') {
-            throw "Release version must start with v and contain only letters, numbers, dots, underscores, or hyphens."
-          }
-
-          $versionSourcePath = Join-Path `
-            $env:GITHUB_WORKSPACE `
-            'src\Zeitlind.Runtime\ApplicationBuildInfo.cs'
-          $versionSource = Get-Content -LiteralPath $versionSourcePath -Raw
-          $versionMatches = [regex]::Matches(
-            $versionSource,
-            'public\s+const\s+string\s+Version\s*=\s*"([^"]+)"\s*;'
-          )
-          if ($versionMatches.Count -ne 1) {
-            throw "Expected exactly one ApplicationBuildInfo.Version constant in $versionSourcePath."
-          }
-
-          $applicationVersion = $versionMatches[0].Groups[1].Value
-          $tagVersion = $version.Substring(1)
-          if (-not [string]::Equals(
-            $applicationVersion,
-            $tagVersion,
-            [StringComparison]::Ordinal))
-          {
-            throw "Source version '$applicationVersion' does not match release tag '$version'."
+          $applicationVersion = Read-ApplicationVersion -ProjectRoot $env:GITHUB_WORKSPACE
+          if (-not [string]::Equals($version, "v$applicationVersion", [StringComparison]::Ordinal)) {
+            throw "Expected release tag 'v$applicationVersion' for the current source, got '$version'."
           }
 
           "Release version: $version (source version $applicationVersion)"

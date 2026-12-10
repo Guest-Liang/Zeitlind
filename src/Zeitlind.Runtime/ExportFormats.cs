@@ -1,5 +1,4 @@
 using Zeitlind.Core.Games;
-using Zeitlind.Runtime.Games;
 
 namespace Zeitlind.Runtime;
 
@@ -19,7 +18,12 @@ internal static class ExportFormats
         "Zeitlind Liyin JSON"
     );
 
-    private static readonly ExportFormatOption UiafV11 = new(ExportTarget.Uiaf, "UIAF v1.1", "uiaf", "UIAF v1.1");
+    private static readonly ExportFormatOption UiafV11 = new(
+        ExportTarget.Uiaf,
+        "UIAF v1.1 · 可导入椰羊",
+        "uiaf",
+        "UIAF v1.1"
+    );
 
     private static readonly ExportFormatOption ExperimentalUiaf = new(
         ExportTarget.Uiaf,
@@ -35,11 +39,13 @@ internal static class ExportFormats
         DisplayName = "Zeitlind 实验性 UIAF v1.2（非官方）",
     };
 
-    public static ExportFormatOption[] For(IGameModule module)
+    public static ExportFormatOption[] For(GameKind game, ulong? uid)
     {
-        return module.Descriptor.Kind == GameKind.GI
-            ? [Backup, UiafV11, GenshinUiafV12]
-            : [Backup, Liyin, ExperimentalUiaf];
+        if (game == GameKind.GI)
+        {
+            return [Backup, UiafV11, GenshinUiafV12];
+        }
+        return uid.HasValue ? [Backup, Liyin, ExperimentalUiaf] : [Backup];
     }
 }
 

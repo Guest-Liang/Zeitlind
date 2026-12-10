@@ -18,6 +18,8 @@ import sys
 import tempfile
 import urllib.request
 
+from metadata_summary import catalog_changes, latest_version, version_key, write_check_summaries
+
 
 SOURCE_URLS = (
     "https://rin.holohat.work/schicksal/metadata",
@@ -85,8 +87,7 @@ def single(message, number, wire, default=None):
 def version_parts(text):
     if not isinstance(text, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", text):
         raise ValueError(f"Invalid catalog version: {text!r}")
-    parts = tuple(map(int, text.split(".")))
-    return parts + (0,) * (3 - len(parts))
+    return version_key(text)
 
 
 def normalize_version(text):
@@ -161,14 +162,10 @@ def load_catalog(path):
     return catalog
 
 
-def latest_version(catalog):
-    return max((item["Version"] for item in catalog.values()), key=version_parts)
-
-
 def validate_update(current, candidate):
     if len(candidate) * 10 < len(current) * 8:
         raise ValueError(f"Catalog shrank from {len(current)} to {len(candidate)} entries")
-    if version_parts(latest_version(candidate)) < version_parts(latest_version(current)):
+    if version_key(latest_version(candidate)) < version_key(latest_version(current)):
         raise ValueError("Upstream catalog version is older than the existing catalog")
 
 
@@ -215,6 +212,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="Report changes without replacing the catalog")
     parser.add_argument("--github-output", type=Path, help="Append step outputs for GitHub Actions")
     parser.add_argument("--summary", type=Path, help="Append a Markdown update summary")
+    parser.add_argument("--source-summary", type=Path, help="Write source details for the pull request")
     args = parser.parse_args()
     current = load_catalog(args.output)
     if args.source_file:
@@ -226,17 +224,12 @@ def main():
     else:
         candidate, source_url, source_sha256 = fetch_catalog(current)
 
-    old_ids, new_ids = set(current), set(candidate)
     changed = current != candidate
     result = {
         "changed": str(changed).lower(),
-        "old_count": len(current),
-        "new_count": len(candidate),
+        **catalog_changes(current, candidate),
         "old_version": latest_version(current),
         "new_version": latest_version(candidate),
-        "added_count": len(new_ids - old_ids),
-        "removed_count": len(old_ids - new_ids),
-        "modified_count": sum(current[key] != candidate[key] for key in old_ids & new_ids),
         "source_url": source_url,
         "source_sha256": source_sha256,
     }
@@ -245,18 +238,12 @@ def main():
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8", newline="\n") as stream:
             stream.writelines(f"{key}={value}\n" for key, value in result.items())
-    if args.summary:
-        with args.summary.open("a", encoding="utf-8", newline="\n") as stream:
-            stream.write(
-                "## Genshin Yae achievement metadata\n\n"
-                f"- Version: {result['old_version']} → {result['new_version']}\n"
-                f"- Entries: {result['old_count']} → {result['new_count']}\n"
-                f"- Added / removed / modified: {result['added_count']} / "
-                f"{result['removed_count']} / {result['modified_count']}\n"
-                f"- Source: {source_url}\n"
-                f"- Source SHA-256: `{source_sha256}`\n\n"
-                "Version denotes the catalog snapshot, not each achievement's release version.\n"
-            )
+    sources = (
+        f"- Source: {source_url}\n"
+        f"- Source SHA-256: `{source_sha256}`\n\n"
+        "Version denotes the catalog snapshot, not each achievement's release version.\n"
+    )
+    write_check_summaries(args.summary, args.source_summary, "Genshin Yae achievement metadata", result, sources)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

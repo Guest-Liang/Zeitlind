@@ -19,6 +19,8 @@ import time
 import urllib.error
 import urllib.request
 
+from metadata_summary import catalog_changes, version_key, write_check_summaries
+
 
 UPSTREAM_PATH = "src/jsons/AchievementInfo.json"
 MAX_BYTES = 4 * 1024 * 1024
@@ -98,10 +100,9 @@ def decode_catalog(data, game):
             version = version.strip()
         if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", version):
             raise ValueError(f"Invalid catalog version: {version!r}")
-        version_key = tuple(map(int, version.split(".")))
-        version_key += (0,) * (3 - len(version_key))
-        if version_key > latest_key:
-            latest_version, latest_key = version, version_key
+        key_parts = version_key(version)
+        if key_parts > latest_key:
+            latest_version, latest_key = version, key_parts
     return Catalog(catalog, latest_version, latest_key)
 
 
@@ -219,6 +220,7 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true", help="Report changes without replacing the catalog")
     parser.add_argument("--github-output", type=Path, help="Append step outputs for GitHub Actions")
     parser.add_argument("--summary", type=Path, help="Append a Markdown update summary")
+    parser.add_argument("--source-summary", type=Path, help="Write source details for the pull request")
     args = parser.parse_args(argv)
     output = args.output or (METADATA_DIRECTORY / SOURCES[args.game].filename)
     with output.open("rb") as stream:
@@ -226,7 +228,6 @@ def main(argv=None):
     selected, reports = fetch_catalog(current, args.game)
     candidate = selected["catalog"]
     old_entries, new_entries = current.entries, candidate.entries
-    old_ids, new_ids = set(old_entries), set(new_entries)
     changed = old_entries != new_entries
     comparison = "; ".join(
         f"{r['source']}: {r['version']} ({r['count']} entries)"
@@ -234,13 +235,9 @@ def main(argv=None):
     ) + f"; selected: {selected['name']}"
     result = {
         "changed": str(changed).lower(),
-        "old_count": len(old_entries),
-        "new_count": len(new_entries),
+        **catalog_changes(old_entries, new_entries),
         "old_version": current.version,
         "new_version": candidate.version,
-        "added_count": len(new_ids - old_ids),
-        "removed_count": len(old_ids - new_ids),
-        "modified_count": sum(old_entries[key] != new_entries[key] for key in old_ids & new_ids),
         "selected_source": selected["name"],
         "source_comparison": comparison,
         "source_commit": "",
@@ -253,29 +250,24 @@ def main(argv=None):
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8", newline="\n") as stream:
             stream.writelines(f"{key}={value}\n" for key, value in result.items())
-    if args.summary:
-        with args.summary.open("a", encoding="utf-8", newline="\n") as stream:
-            stream.write(
-                f"## {args.game.upper()} Liyin achievement metadata\n\n"
-                f"- Version: {result['old_version']} → {result['new_version']}\n"
-                f"- Entries: {result['old_count']} → {result['new_count']}\n"
-                f"- Added / removed / modified: {result['added_count']} / "
-                f"{result['removed_count']} / {result['modified_count']}\n"
-                f"- Compared: {comparison}\n"
-                f"- Source: {result['source_url']}\n"
-                f"- Source SHA-256: `{result['source_sha256']}`\n"
-            )
-            if result["source_commit"]:
-                stream.write(
-                    f"- Upstream commit: `{result['source_commit']}`\n"
-                    f"- Upstream Git blob: `{result['source_blob']}`\n"
-                )
-            for report in reports:
-                if report["error"]:
-                    stream.write(f"- Warning ({report['source']}): {report['error']}\n")
+    sources = (
+        f"- Compared: {comparison}\n"
+        f"- Source: {result['source_url']}\n"
+        f"- Source SHA-256: `{result['source_sha256']}`\n"
+    )
+    if result["source_commit"]:
+        sources += (
+            f"- Upstream commit: `{result['source_commit']}`\n"
+            f"- Upstream Git blob: `{result['source_blob']}`\n"
+        )
     for report in reports:
         if report["error"]:
-            print(f"Warning ({report['source']}): {report['error']}", file=sys.stderr)
+            warning = f"Warning ({report['source']}): {report['error']}"
+            print(warning, file=sys.stderr)
+            sources += f"- {warning}\n"
+    write_check_summaries(
+        args.summary, args.source_summary, f"{args.game.upper()} Liyin achievement metadata", result, sources
+    )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

@@ -66,7 +66,7 @@ internal static class AchievementExportSession
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            throw;
+            ApplicationLog.WriteInfo("已停止等待游戏正常退出，继续清理本次游戏进程并保留成就快照");
         }
         catch (Exception exception)
         {
@@ -83,7 +83,6 @@ internal static class AchievementExportSession
             }
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
         return captured;
     }
 
@@ -101,6 +100,8 @@ internal static class AchievementExportSession
         var gameExit = game.WaitForExitAsync(sessionCancellation.Token);
         var connection = pipe.WaitForAuthenticatedConnectionAsync(connectionCancellation.Token);
         Task<HookMessage>? pendingRead = null;
+        AchievementSnapshot? pendingSnapshot = null;
+        ulong? currentUid = null;
 
         try
         {
@@ -126,9 +127,7 @@ internal static class AchievementExportSession
             var ready = false;
             var hookConnectedAt = Stopwatch.GetTimestamp();
             var packetCount = 0;
-            AchievementSnapshot? pendingSnapshot = null;
             DateTimeOffset? uidDeadline = null;
-            ulong? currentUid = null;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -140,7 +139,7 @@ internal static class AchievementExportSession
 
                 if (pendingSnapshot is not null && currentUid is not null)
                 {
-                    return new CapturedAchievementSnapshot(pendingSnapshot, currentUid.Value);
+                    break;
                 }
 
                 var pollDelay = LocalUidPollInterval;
@@ -163,7 +162,7 @@ internal static class AchievementExportSession
                     var remaining = uidDeadline!.Value - DateTimeOffset.UtcNow;
                     if (remaining <= TimeSpan.Zero)
                     {
-                        return CompleteWithoutUidOrThrow(pendingSnapshot, adapter);
+                        break;
                     }
 
                     if (remaining < pollDelay)
@@ -178,14 +177,13 @@ internal static class AchievementExportSession
                 if (completed == gameExit)
                 {
                     await gameExit;
-                    if (pendingSnapshot is not null && adapter.CanExportWithoutConfirmedUid)
+                    if (pendingSnapshot is not null)
                     {
-                        return CompleteWithoutUidOrThrow(pendingSnapshot, adapter);
+                        break;
                     }
 
-                    var missing = pendingSnapshot is null ? "完整成就快照" : "当前游戏 UID";
                     throw new InvalidOperationException(
-                        $"游戏在取得{missing}前退出；已检查 {packetCount} 个明文包；"
+                        $"游戏在取得完整成就快照前退出；已检查 {packetCount} 个明文包；"
                             + $"{adapter.FormatDiagnostics()}；{adapter.FormatIdentityDiagnostics()}"
                     );
                 }
@@ -203,9 +201,9 @@ internal static class AchievementExportSession
                 }
                 catch (EndOfStreamException exception)
                 {
-                    if (pendingSnapshot is not null && adapter.CanExportWithoutConfirmedUid)
+                    if (pendingSnapshot is not null)
                     {
-                        return CompleteWithoutUidOrThrow(pendingSnapshot, adapter);
+                        break;
                     }
 
                     throw new InvalidOperationException(
@@ -288,6 +286,11 @@ internal static class AchievementExportSession
                 }
             }
         }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested && pendingSnapshot is not null)
+        {
+            ApplicationLog.WriteInfo("已停止等待账号确认，保留已读取的成就快照");
+        }
         finally
         {
             sessionCancellation.Cancel();
@@ -298,6 +301,13 @@ internal static class AchievementExportSession
             }
             await ObserveSessionTaskAsync(gameExit);
         }
+
+        if (currentUid is null)
+        {
+            ApplicationLog.WriteWarning("当前游戏 UID 未确认，仅提供支持无 UID 的导出格式");
+            ApplicationLog.WriteDebug(adapter.FormatIdentityDiagnostics());
+        }
+        return new CapturedAchievementSnapshot(pendingSnapshot, currentUid);
     }
 
     private static async Task ObserveSessionTaskAsync(Task task)
@@ -337,29 +347,6 @@ internal static class AchievementExportSession
             ApplicationLog.WriteDebug($"UID 更新详情：{identity.Detail}");
             currentUid = identity.Uid;
         }
-    }
-
-    private static CapturedAchievementSnapshot CompleteWithoutUidOrThrow(
-        AchievementSnapshot snapshot,
-        IGameCaptureAdapter adapter
-    )
-    {
-        if (!adapter.CanExportWithoutConfirmedUid)
-        {
-            throw MissingUid(adapter);
-        }
-
-        ApplicationLog.WriteWarning("当前游戏 UID 未能通过强证据确认；将保留成就快照，需要 UID 的字段会写为 null");
-        ApplicationLog.WriteDebug($"{adapter.FormatDiagnostics()}；{adapter.FormatIdentityDiagnostics()}");
-        return new CapturedAchievementSnapshot(snapshot, null);
-    }
-
-    private static InvalidOperationException MissingUid(IGameCaptureAdapter adapter)
-    {
-        return new InvalidOperationException(
-            $"已经取得完整成就快照，但本地日志在 30 秒内仍未写入可确认的当前 UID；"
-                + $"{adapter.FormatDiagnostics()}；{adapter.FormatIdentityDiagnostics()}"
-        );
     }
 }
 

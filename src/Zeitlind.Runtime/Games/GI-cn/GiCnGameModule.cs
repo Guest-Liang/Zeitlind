@@ -96,8 +96,6 @@ internal sealed class GiCnGameModule : IGameModule
         public override string StartInstruction =>
             "请正常登录并打开成就页面；Zeitlind 会等待原神完整成就快照和本地日志中的当前 UID";
 
-        public override bool CanExportWithoutConfirmedUid => true;
-
         protected override AchievementCandidateDiagnostic? BestCandidate => _decoder.BestCandidate;
 
         protected override string ProtocolHint => $"正式协议提示：命令 {Profile.FullSnapshotCommandId}";

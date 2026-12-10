@@ -35,7 +35,7 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 4. 正常登录并进入游戏。窗口会显示读取进度；得到完整快照后，会请求本次启动的游戏正常退出，10 秒超时后再强制关闭。
 5. 选择导出格式并点击“保存文件”。结果写入 EXE 旁边的 `Exports` 文件夹，可直接打开输出目录；保存失败时数据仍保留在当前窗口，可以重试。
 
-连接游戏、准备读取和等待登录会显示不同进度；连接等待上限为 30 秒，连接后读取组件的就绪等待上限为 135 秒。等待用户登录和完整成就数据期间可随时取消。点击取消或关闭窗口后，程序会先结束本次采集并清理临时资源。
+连接等待上限为 30 秒，连接后读取组件的就绪等待上限为 135 秒。读到完整成就前可随时取消采集。读到后，如果还在确认 UID 或关闭游戏，可点“结束等待”，清理完成后仍可保存成就。关闭窗口时会提示是否放弃未保存的结果。
 
 ## 游戏识别与兼容性检查
 
@@ -74,8 +74,10 @@ dotnet build .\Zeitlind.slnx -c Release
 
 - `Zeitlind-<game>-achievements-日期时间.json`：Zeitlind v1 备份格式，保留游戏标识、协议探测信息、服务端记录及尚未解释的原始字段；
 - `Zeitlind-<game>-liyin-日期时间.json`：对应游戏的 Liyin 导入格式；
-- `Zeitlind-<game>-uiaf-日期时间.json`：星铁 / 绝区零为实验性 UIAF v1.2；原神为正式 UIAF v1.1。
+- `Zeitlind-<game>-uiaf-日期时间.json`：星铁 / 绝区零为实验性 UIAF v1.2。原神为正式 UIAF v1.1，可在[椰羊成就](https://cocogoat.work/achievement)的“本地导入”中选择该文件。
 - `Zeitlind-gi-cn-uiaf12-日期时间.json`：原神实验性 UIAF v1.2（`hk4e` + UID）。
+
+完整成就读到后，程序最多再等 30 秒确认 UID。UID 未确认时，星铁和绝区零可保存完整备份，备份中的 `uid` 为 `null`。原神的备份和两种 UIAF 格式均可保存。
 
 > [!WARNING]
 > 程序日志位于可执行文件所在目录，文件名为 `Zeitlind-YYYY-MM-DD.log`。日志可能包含游戏路径、导出路径和 UID，并且不会自动删除；向他人分享日志前，请先检查其中是否包含不希望公开的个人信息。
@@ -84,7 +86,7 @@ dotnet build .\Zeitlind.slnx -c Release
 
 GitHub Actions 的成就元数据工作流（`.github/workflows/update-metadata.yaml`）每天北京时间 10:17 并行检查绝区零、星铁和原神，也可手动运行。一次运行发现的目录更新会进入同一个 PR，供人工核对后合并。个别游戏检查失败时，其他游戏的结果仍可进入 PR。
 
-汇总 PR 按默认分支的 `ApplicationBuildInfo.Version` 加一次 Patch，例如 `3.5.9 → 3.5.10`。同次运行更新多个游戏，使用同一个新版本。
+汇总 PR 按默认分支的 `ApplicationBuildInfo.Version` 加一次 Patch，例如 `3.5.9 → 3.5.10`。同次运行更新多个游戏，使用同一个新版本。PR 正文按默认分支与最终待合并的目录统计新增、移除和修改的成就，Actions 摘要记录当次检查的增量。
 
 绝区零和星铁各自比较 Liyin 的 GitHub 和网站目录，按目录内最高 `Version` 的数字大小选源，同版优先 GitHub。单个来源下载或校验失败时使用另一个有效来源。候选的版本需达到本地版本，条目数需至少为本地目录的 80%。两个来源都不可用时检查失败。Actions 摘要和 PR 会记录来源比较、所选 URL、SHA-256，以及适用的 GitHub commit/blob。两站的当前目录都位于 `/jsons/`。
 
