@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.Json;
 using Zeitlind.Core.Games;
 
@@ -6,9 +7,9 @@ namespace Zeitlind.Protocol.Metadata;
 
 public sealed record AchievementCatalog
 {
-    private const string ZzzResourceName = "Zeitlind.Metadata.Zzz.AchievementInfo.json";
-    private const string HsrResourceName = "Zeitlind.Metadata.Hsr.AchievementInfo.json";
-    private const string GenshinResourceName = "Zeitlind.Metadata.Genshin.AchievementInfo.json";
+    private const string ZzzResourceName = "Zeitlind.Metadata.ZzzAchievementInfo.json.br";
+    private const string HsrResourceName = "Zeitlind.Metadata.HsrAchievementInfo.json.br";
+    private const string GenshinResourceName = "Zeitlind.Metadata.GenshinAchievementInfo.json.br";
 
     public required GameKind Game { get; init; }
 
@@ -30,7 +31,8 @@ public sealed record AchievementCatalog
         var assembly = typeof(AchievementCatalog).Assembly;
         using var stream = assembly.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"缺少内嵌成就元数据资源：{resourceName}");
-        using var document = JsonDocument.Parse(stream);
+        using var decompressed = new BrotliStream(stream, CompressionMode.Decompress);
+        using var document = JsonDocument.Parse(decompressed);
         var root = document.RootElement;
 
         if (root.ValueKind != JsonValueKind.Object)
@@ -38,15 +40,28 @@ public sealed record AchievementCatalog
             throw new InvalidDataException($"{game} AchievementInfo.json 的根节点不是对象");
         }
 
-        HashSet<uint> ids = [with(capacity: root.GetPropertyCount())];
+        var entries = root;
         Version? latestVersion = null;
         var latestVersionText = "unknown";
+        if (game == GameKind.GI)
+        {
+            if (!root.TryGetProperty("items", out entries) || entries.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException("原神元数据目录缺少 items 对象");
+            }
+            latestVersionText = ReadVersion(root, "version", game).Text;
+        }
 
-        foreach (var property in root.EnumerateObject())
+        HashSet<uint> ids = [with(capacity: entries.GetPropertyCount())];
+        foreach (var property in entries.EnumerateObject())
         {
             if (!uint.TryParse(property.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             {
                 throw new InvalidDataException($"{game} 元数据含非数字成就 ID：{property.Name}");
+            }
+            if (property.Value.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException($"{game} 元数据条目 {id} 不是对象");
             }
 
             if (game == GameKind.HSR)
@@ -55,29 +70,18 @@ public sealed record AchievementCatalog
             }
             else if (game == GameKind.GI)
             {
-                ValidateGenshinEntry(id, ids);
+                if (id is < 80_000 or > 89_999 || !ids.Add(id))
+                {
+                    throw new InvalidDataException($"原神元数据含无效或重复的成就 ID：{id}");
+                }
+                continue;
             }
             else if (!ids.Add(id))
             {
                 throw new InvalidDataException($"ZZZ 元数据含重复成就 ID：{id}");
             }
 
-            if (
-                property.Value.ValueKind != JsonValueKind.Object
-                || !property.Value.TryGetProperty("Version", out var versionElement)
-                || versionElement.ValueKind != JsonValueKind.String
-                || string.IsNullOrWhiteSpace(versionElement.GetString())
-            )
-            {
-                throw new InvalidDataException($"{game} 元数据条目 {id} 缺少有效的 Version");
-            }
-
-            var versionText = versionElement.GetString()!.Trim();
-            if (!Version.TryParse(versionText, out var version))
-            {
-                throw new InvalidDataException($"{game} 元数据条目 {id} 含无效版本号 {versionText}");
-            }
-
+            var (version, versionText) = ReadVersion(property.Value, "Version", game, id);
             if (latestVersion is null || version > latestVersion)
             {
                 latestVersion = version;
@@ -107,8 +111,7 @@ public sealed record AchievementCatalog
         }
 
         if (
-            property.Value.ValueKind != JsonValueKind.Object
-            || !property.Value.TryGetProperty("AchievementID", out var idElement)
+            !property.Value.TryGetProperty("AchievementID", out var idElement)
             || !idElement.TryGetUInt32(out var embeddedId)
             || embeddedId != id
         )
@@ -117,11 +120,24 @@ public sealed record AchievementCatalog
         }
     }
 
-    private static void ValidateGenshinEntry(uint id, ISet<uint> ids)
+    private static (Version Version, string Text) ReadVersion(
+        JsonElement entry,
+        string fieldName,
+        GameKind game,
+        uint? id = null
+    )
     {
-        if (id is < 80_000 or > 89_999 || !ids.Add(id))
+        if (
+            entry.TryGetProperty(fieldName, out var element)
+            && element.ValueKind == JsonValueKind.String
+            && element.GetString()?.Trim() is { } text
+            && Version.TryParse(text, out var version)
+        )
         {
-            throw new InvalidDataException("原神元数据含无效或重复的成就 ID");
+            return (version, text);
         }
+
+        var location = id is null ? $"{game} 元数据目录" : $"{game} 元数据条目 {id}";
+        throw new InvalidDataException($"{location} 缺少有效的 {fieldName}");
     }
 }

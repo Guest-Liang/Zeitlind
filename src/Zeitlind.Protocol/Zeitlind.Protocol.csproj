@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Zeitlind.Protocol</RootNamespace>
+    <MetadataCompressor>$(MSBuildThisFileDirectory)../../tools/compress-metadata.cs</MetadataCompressor>
   </PropertyGroup>
 
   <ItemGroup>
@@ -8,17 +9,27 @@
   </ItemGroup>
 
   <ItemGroup>
+    <CatalogJson Include="Metadata/*AchievementInfo.json" />
+    <CompressedCatalog Include="@(CatalogJson->'$(IntermediateOutputPath)Metadata/%(Filename)%(Extension).br')" />
     <EmbeddedResource
-      Include="Metadata\ZzzAchievementInfo.json"
-      LogicalName="Zeitlind.Metadata.Zzz.AchievementInfo.json"
+      Include="@(CompressedCatalog)"
+      LogicalName="Zeitlind.Metadata.%(Filename)%(Extension)"
     />
-    <EmbeddedResource
-      Include="Metadata\HsrAchievementInfo.json"
-      LogicalName="Zeitlind.Metadata.Hsr.AchievementInfo.json"
-    />
-    <EmbeddedResource
-      Include="Metadata\GenshinAchievementInfo.json"
-      LogicalName="Zeitlind.Metadata.Genshin.AchievementInfo.json"
-    />
+    <UpToDateCheckInput Include="$(MetadataCompressor);@(CatalogJson)" />
   </ItemGroup>
+
+  <Target
+    Name="CompressAchievementCatalogs"
+    BeforeTargets="AssignTargetPaths"
+    Inputs="$(MSBuildProjectFullPath);$(MetadataCompressor);@(CatalogJson)"
+    Outputs="@(CompressedCatalog)"
+  >
+    <Exec
+      WorkingDirectory="$(MSBuildProjectDirectory)"
+      Command="dotnet run --file &quot;$(MetadataCompressor)&quot; -- &quot;$(IntermediateOutputPath)Metadata&quot; @(CatalogJson->'&quot;%(FullPath)&quot;', ' ')"
+    />
+    <ItemGroup>
+      <FileWrites Include="@(CompressedCatalog)" />
+    </ItemGroup>
+  </Target>
 </Project>

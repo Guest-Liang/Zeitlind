@@ -63,16 +63,18 @@ internal sealed class ZzzCnGameModule : IGameModule
         AchievementCatalog catalog
     )
     {
-        var confirmedUid = uid ?? throw new InvalidOperationException("绝区零导出需要已确认的 UID");
         return target switch
         {
             ExportTarget.Liyin => (
-                ZzzLiyinExporter.Serialize(snapshot, confirmedUid, out var exportedCount),
+                ZzzLiyinExporter.Serialize(snapshot, uid, out var exportedCount),
                 exportedCount,
                 "仅导出已完成成就。"
             ),
             ExportTarget.Uiaf => (
-                ZzzUiafExporter.Serialize(snapshot, confirmedUid),
+                ZzzUiafExporter.Serialize(
+                    snapshot,
+                    uid ?? throw new InvalidOperationException("绝区零的实验性 UIAF 导出需要已确认的 UID")
+                ),
                 null,
                 $"保留全部读取记录，其中 {snapshot.Records.Count(static record => record.IsCompleted)} 条已完成。"
             ),

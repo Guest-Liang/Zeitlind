@@ -8,12 +8,15 @@ internal static class LiyinExporter
 {
     public static string Serialize(
         AchievementSnapshot snapshot,
-        ulong uid,
+        ulong? uid,
         IEnumerable<AchievementRecord> completedRecords,
         out int exportedCount
     )
     {
-        ArgumentOutOfRangeException.ThrowIfZero(uid);
+        if (uid is 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(uid), uid, "UID 必须大于 0");
+        }
 
         var document = new LiyinDocument
         {
@@ -52,7 +55,8 @@ internal sealed class LiyinInfo
     public required long ExportTimestamp { get; init; }
 
     [JsonPropertyName("uid")]
-    public required ulong Uid { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public required ulong? Uid { get; init; }
 }
 
 internal sealed class LiyinAchievement

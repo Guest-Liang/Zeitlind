@@ -53,9 +53,14 @@ if __name__ == "__main__":
         path = (args.metadata_dir / f"{prefix}AchievementInfo.json").as_posix()
         base = json.loads(subprocess.check_output(["git", "show", f"HEAD:{path}"]))
         staged = json.loads(subprocess.check_output(["git", "show", f":{path}"]))
+        if prefix == "Genshin":
+            base_version, staged_version = base["version"], staged["version"]
+            base, staged = base["items"], staged["items"]
+        else:
+            base_version, staged_version = latest_version(base), latest_version(staged)
         changes = catalog_changes(base, staged)
         print(
-            f"| {game} | {latest_version(base)} → {latest_version(staged)} "
+            f"| {game} | {base_version} → {staged_version} "
             f"| {changes['old_count']} → {changes['new_count']} | {changes['added_count']} "
             f"| {changes['removed_count']} | {changes['modified_count']} |"
         )

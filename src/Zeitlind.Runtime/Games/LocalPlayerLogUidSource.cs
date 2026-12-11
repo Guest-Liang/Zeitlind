@@ -221,20 +221,12 @@ internal sealed class LocalPlayerLogUidSource
                 _offset = stream.Length;
                 _checkpoint = ReadCheckpoint(stream, _offset);
 
-                byte[] data;
-                var readWasContiguousAppend = readStart == previousOffset;
-                if (_isValueFile || _pendingTail.Length == 0 || !readWasContiguousAppend)
-                {
-                    data = newBytes;
-                }
-                else
-                {
-                    data = [.. _pendingTail, .. newBytes];
-                }
-
+                byte[] overlap = !_isValueFile && readStart == previousOffset ? _pendingTail : [];
+                byte[] data = overlap.Length == 0 ? newBytes : [.. overlap, .. newBytes];
                 _pendingTail = _isValueFile ? [] : data[^Math.Min(data.Length, TailOverlapBytes)..];
                 var text = Encoding.UTF8.GetString(data);
-                if (!TryParseText(text, out var uid))
+                var firstNewCharacter = Encoding.UTF8.GetCharCount(overlap);
+                if (!TryParseText(text, firstNewCharacter, out var uid))
                 {
                     return false;
                 }
@@ -253,20 +245,17 @@ internal sealed class LocalPlayerLogUidSource
             }
         }
 
-        private bool TryParseText(string text, out ulong uid)
+        private bool TryParseText(string text, int firstNewCharacter, out ulong uid)
         {
             uid = 0;
             var found = false;
             var matches = (_isValueFile ? ValueFileUidPattern : LogUidPattern).Matches(text);
             foreach (var match in matches.Cast<Match>())
             {
+                var digits = match.Groups[1];
                 if (
-                    ulong.TryParse(
-                        match.Groups[1].Value,
-                        NumberStyles.None,
-                        CultureInfo.InvariantCulture,
-                        out var value
-                    )
+                    digits.Index + digits.Length > firstNewCharacter
+                    && ulong.TryParse(digits.ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
                     && value >= _minimumUid
                     && value <= _maximumUid
                 )

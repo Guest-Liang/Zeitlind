@@ -45,7 +45,7 @@ internal static class ExportFormats
         {
             return [Backup, UiafV11, GenshinUiafV12];
         }
-        return uid.HasValue ? [Backup, Liyin, ExperimentalUiaf] : [Backup];
+        return uid.HasValue ? [Backup, Liyin, ExperimentalUiaf] : [Backup, Liyin];
     }
 }
 

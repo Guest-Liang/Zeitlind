@@ -59,16 +59,20 @@ internal sealed class HsrCnGameModule : IGameModule
         AchievementCatalog catalog
     )
     {
-        var confirmedUid = uid ?? throw new InvalidOperationException("星穹铁道导出需要已确认的 UID");
         return target switch
         {
             ExportTarget.Liyin => (
-                HsrLiyinExporter.Serialize(snapshot, confirmedUid, catalog.Ids, out var liyinCount),
+                HsrLiyinExporter.Serialize(snapshot, uid, catalog.Ids, out var liyinCount),
                 liyinCount,
                 "仅导出已完成且本地成就目录已收录的记录。"
             ),
             ExportTarget.Uiaf => (
-                HsrUiafExporter.Serialize(snapshot, confirmedUid, catalog.Ids, out var uiafCount),
+                HsrUiafExporter.Serialize(
+                    snapshot,
+                    uid ?? throw new InvalidOperationException("星穹铁道的实验性 UIAF 导出需要已确认的 UID"),
+                    catalog.Ids,
+                    out var uiafCount
+                ),
                 uiafCount,
                 "仅导出本地成就目录已收录、且状态为未完成 / 已完成 / 已领奖的记录。"
             ),

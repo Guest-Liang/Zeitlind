@@ -4,6 +4,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using Zeitlind.Core.Games;
 using Zeitlind.Runtime;
 
 namespace Zeitlind.Desktop;
@@ -39,6 +41,7 @@ public partial class MainWindow
         }
         _resultDirectory = null;
         OpenResultButton.Visibility = Visibility.Collapsed;
+        ChooseOutputDirectoryButton.Visibility = Visibility.Collapsed;
         using var cancellation = BeginOperation();
         SetStatus("正在准备", "正在检查游戏安装与运行状态…");
         var startedAt = Stopwatch.GetTimestamp();
@@ -108,14 +111,35 @@ public partial class MainWindow
             return;
         }
         using var cancellation = BeginOperation();
-        SetStatus("正在保存", "正在写入成就文件…");
         try
         {
             var directory = Path.Combine(App.ExecutableDirectory, "Exports");
+            if (sender == ChooseOutputDirectoryButton)
+            {
+                var dialog = new OpenFolderDialog
+                {
+                    Title = "选择成就文件的保存目录",
+                    InitialDirectory = _resultDirectory ?? App.ExecutableDirectory,
+                };
+                if (dialog.ShowDialog(this) != true)
+                {
+                    return;
+                }
+                directory = dialog.FolderName;
+            }
+
+            SetStatus("正在保存", "正在写入成就文件…");
             var result = await Task.Run(() => capture.SaveAsync(option, directory, cancellation.Token));
             _resultDirectory = Path.GetDirectoryName(result.Path);
             OpenResultButton.Visibility = Visibility.Visible;
-            SetStatus("导出完成", $"{capture.GameName} · {result.DisplayName}\n{result.Summary}\n{result.Path}");
+            var importHint =
+                capture.Uid is null && option.Target == ExportTarget.Liyin
+                    ? "\n导入前请确认 Liyin 当前选择的账号，导入会替换该账号的成就记录。"
+                    : string.Empty;
+            SetStatus(
+                "导出完成",
+                $"{capture.GameName} · {result.DisplayName}\n{result.Summary}\n{result.Path}{importHint}"
+            );
         }
         catch (OperationCanceledException)
         {
@@ -123,7 +147,15 @@ public partial class MainWindow
         }
         catch (Exception exception)
         {
-            ShowError("保存失败 · 可以重试", exception);
+            if (exception is IOException or UnauthorizedAccessException)
+            {
+                ChooseOutputDirectoryButton.Visibility = Visibility.Visible;
+            }
+            var title =
+                ChooseOutputDirectoryButton.Visibility == Visibility.Visible
+                    ? "保存失败 · 可以重试或选择其他目录"
+                    : "保存失败 · 可以重试";
+            ShowError(title, exception);
         }
         finally
         {

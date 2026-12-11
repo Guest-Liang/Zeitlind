@@ -33,7 +33,7 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 2. 在游戏列表中点击“导出成就”。列表显示注册表检测到的绝区零、崩坏：星穹铁道和原神国服，可点击“刷新列表”重新检测。
 3. 如果没有检测到安装，点击“选择游戏 EXE…”打开文件选择器，进入游戏安装目录，选择 `ZenlessZoneZero.exe`、`StarRail.exe` 或 `YuanShen.exe`。选择成功后再点击“导出成就”。
 4. 正常登录并进入游戏。窗口会显示读取进度；得到完整快照后，会请求本次启动的游戏正常退出，10 秒超时后再强制关闭。
-5. 选择导出格式并点击“保存文件”。结果写入 EXE 旁边的 `Exports` 文件夹，可直接打开输出目录；保存失败时数据仍保留在当前窗口，可以重试。
+5. 选择导出格式并点击“保存文件”。默认写入 EXE 旁边的 `Exports` 文件夹，可以直接打开输出目录。遇到文件写入错误时，当前窗口会保留结果，可以重试或选择其他目录保存。
 
 连接等待上限为 30 秒，连接后读取组件的就绪等待上限为 135 秒。读到完整成就前可随时取消采集。读到后，如果还在确认 UID 或关闭游戏，可点“结束等待”，清理完成后仍可保存成就。关闭窗口时会提示是否放弃未保存的结果。
 
@@ -77,7 +77,7 @@ dotnet build .\Zeitlind.slnx -c Release
 - `Zeitlind-<game>-uiaf-日期时间.json`：星铁 / 绝区零为实验性 UIAF v1.2。原神为正式 UIAF v1.1，可在[椰羊成就](https://cocogoat.work/achievement)的“本地导入”中选择该文件。
 - `Zeitlind-gi-cn-uiaf12-日期时间.json`：原神实验性 UIAF v1.2（`hk4e` + UID）。
 
-完整成就读到后，程序最多再等 30 秒确认 UID。UID 未确认时，星铁和绝区零可保存完整备份，备份中的 `uid` 为 `null`。原神的备份和两种 UIAF 格式均可保存。
+完整成就读到后，程序最多再等 30 秒确认 UID。UID 未确认时，星铁和绝区零仍可保存完整备份和 Liyin JSON。备份中的 `uid` 为 `null`，Liyin JSON 会省略该字段。导入 Liyin 前请确认网站当前选择的账号，导入会替换该账号的成就记录。原神的备份和两种 UIAF 格式均可保存。
 
 > [!WARNING]
 > 程序日志位于可执行文件所在目录，文件名为 `Zeitlind-YYYY-MM-DD.log`。日志可能包含游戏路径、导出路径和 UID，并且不会自动删除；向他人分享日志前，请先检查其中是否包含不希望公开的个人信息。
@@ -93,7 +93,7 @@ GitHub Actions 的成就元数据工作流（`.github/workflows/update-metadata.
 - 绝区零 [GitHub 目录](https://github.com/Ticca-Liyin/zzz.liyin.space/blob/main/src/jsons/AchievementInfo.json) · [网站目录](https://zzz.liyin.space/jsons/AchievementInfo.json)
 - 星铁 [GitHub 目录](https://github.com/Ticca-Liyin/liyin.space/blob/master/src/jsons/AchievementInfo.json) · [网站目录](https://liyin.space/jsons/AchievementInfo.json)
 
-原神数据来自 Yae 的 [`schicksal/metadata`](https://rin.holohat.work/schicksal/metadata) Protobuf 接口，按上游 [`AchievementInfo.proto`](https://github.com/HolographicHat/Yae/blob/master/YaeAchievement/res/proto/AchievementInfo.proto) 转换为 `GenshinAchievementInfo.json`，只同步成就目录。`Version` 表示目录快照版本，不是各项成就的首次上线版本。
+原神数据来自 Yae 的 [`schicksal/metadata`](https://rin.holohat.work/schicksal/metadata) Protobuf 接口，按上游 [`AchievementInfo.proto`](https://github.com/HolographicHat/Yae/blob/master/YaeAchievement/res/proto/AchievementInfo.proto) 转换为 `GenshinAchievementInfo.json`。顶层 `version` 记录目录快照版本，`items` 按 ID 保存成就条目。
 
 ## 致谢与许可证
 

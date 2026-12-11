@@ -5,12 +5,12 @@ namespace Zeitlind.Formats.Hsr;
 
 public static class HsrLiyinExporter
 {
-    public static string Serialize(AchievementSnapshot snapshot, ulong uid, IReadOnlySet<uint> knownAchievementIds) =>
+    public static string Serialize(AchievementSnapshot snapshot, ulong? uid, IReadOnlySet<uint> knownAchievementIds) =>
         Serialize(snapshot, uid, knownAchievementIds, out _);
 
     internal static string Serialize(
         AchievementSnapshot snapshot,
-        ulong uid,
+        ulong? uid,
         IReadOnlySet<uint> knownAchievementIds,
         out int exportedCount
     )

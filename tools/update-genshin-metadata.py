@@ -8,6 +8,7 @@ Uses the Python standard library only.
 """
 
 import argparse
+from dataclasses import dataclass
 import hashlib
 import http.client
 import json
@@ -18,7 +19,7 @@ import sys
 import tempfile
 import urllib.request
 
-from metadata_summary import catalog_changes, latest_version, version_key, write_check_summaries
+from metadata_summary import catalog_changes, version_key, write_check_summaries
 
 
 SOURCE_URLS = (
@@ -31,6 +32,12 @@ DEFAULT_OUTPUT = (
     Path(__file__).resolve().parents[1]
     / "src/Zeitlind.Protocol/Metadata/GenshinAchievementInfo.json"
 )
+
+
+@dataclass(frozen=True)
+class Catalog:
+    version: str
+    items: dict[str, dict]
 
 
 def read_varint(data, offset):
@@ -95,10 +102,11 @@ def normalize_version(text):
     return f"{major}.{minor}" + (f".{patch}" if patch else "")
 
 
-def validate_catalog(catalog):
-    if not isinstance(catalog, dict) or len(catalog) < 1_000:
+def parse_catalog(version, items):
+    version = normalize_version(version)
+    if not isinstance(items, dict) or len(items) < 1_000:
         raise ValueError("Achievement catalog must contain at least 1,000 entries")
-    for key, item in catalog.items():
+    for key, item in items.items():
         if not re.fullmatch(r"8[0-9]{4}", key) or not isinstance(item, dict):
             raise ValueError(f"Invalid achievement entry: {key!r}")
         if type(item.get("Id")) is not int or item["Id"] != int(key):
@@ -111,15 +119,15 @@ def validate_catalog(catalog):
         for field in ("Name", "Desc"):
             if not isinstance(item.get(field), str) or not item[field].strip():
                 raise ValueError(f"Missing {field} for achievement {key}")
-        version_parts(item.get("Version"))
+    return Catalog(version, items)
 
 
 def decode_catalog(data):
     if not 0 < len(data) <= MAX_BYTES:
         raise ValueError("Unexpected metadata size")
     root = fields(data)
-    version = normalize_version(single(root, 1, 2).decode("utf-8"))
-    catalog = {}
+    version = single(root, 1, 2).decode("utf-8")
+    items = {}
     for number, wire, value in root:
         if number != 3:  # AchievementInfo.items; ignore groups and executable config.
             continue
@@ -129,18 +137,15 @@ def decode_catalog(data):
         achievement_id = single(entry, 1, 0)
         item = fields(single(entry, 2, 2))
         key = str(achievement_id)
-        if key in catalog:
+        if key in items:
             raise ValueError(f"Duplicate achievement ID: {key}")
-        catalog[key] = {
+        items[key] = {
             "Id": achievement_id,
             "Group": single(item, 2, 0, default=0) or None,
             "Name": single(item, 3, 2).decode("utf-8"),
             "Desc": single(item, 4, 2).decode("utf-8"),
-            # Yae gives the catalog version, not each achievement's release version.
-            "Version": version,
         }
-    validate_catalog(catalog)
-    return dict(sorted(catalog.items(), key=lambda pair: int(pair[0])))
+    return parse_catalog(version, dict(sorted(items.items(), key=lambda pair: int(pair[0]))))
 
 
 def unique_object(pairs):
@@ -158,14 +163,15 @@ def load_catalog(path):
     if len(data) > MAX_BYTES:
         raise ValueError("Existing catalog exceeds size limit")
     catalog = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique_object)
-    validate_catalog(catalog)
-    return catalog
+    if not isinstance(catalog, dict):
+        raise ValueError("Expected a catalog object")
+    return parse_catalog(catalog.get("version"), catalog.get("items"))
 
 
 def validate_update(current, candidate):
-    if len(candidate) * 10 < len(current) * 8:
-        raise ValueError(f"Catalog shrank from {len(current)} to {len(candidate)} entries")
-    if version_key(latest_version(candidate)) < version_key(latest_version(current)):
+    if len(candidate.items) * 10 < len(current.items) * 8:
+        raise ValueError(f"Catalog shrank from {len(current.items)} to {len(candidate.items)} entries")
+    if version_key(candidate.version) < version_key(current.version):
         raise ValueError("Upstream catalog version is older than the existing catalog")
 
 
@@ -197,7 +203,7 @@ def write_catalog(path, catalog):
             mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False
         ) as stream:
             temporary = Path(stream.name)
-            json.dump(catalog, stream, ensure_ascii=False, indent=2)
+            json.dump({"version": catalog.version, "items": catalog.items}, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
         os.replace(temporary, path)
     finally:
@@ -227,9 +233,9 @@ def main():
     changed = current != candidate
     result = {
         "changed": str(changed).lower(),
-        **catalog_changes(current, candidate),
-        "old_version": latest_version(current),
-        "new_version": latest_version(candidate),
+        **catalog_changes(current.items, candidate.items),
+        "old_version": current.version,
+        "new_version": candidate.version,
         "source_url": source_url,
         "source_sha256": source_sha256,
     }
@@ -241,7 +247,7 @@ def main():
     sources = (
         f"- Source: {source_url}\n"
         f"- Source SHA-256: `{source_sha256}`\n\n"
-        "Version denotes the catalog snapshot, not each achievement's release version.\n"
+        "The top-level version describes the whole catalog.\n"
     )
     write_check_summaries(args.summary, args.source_summary, "Genshin Yae achievement metadata", result, sources)
     print(json.dumps(result, ensure_ascii=False, indent=2))
