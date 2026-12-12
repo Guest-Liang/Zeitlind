@@ -15,6 +15,8 @@ on:
 permissions:
   contents: write
   actions: read
+  id-token: write
+  attestations: write
 
 env:
   DOTNET_NOLOGO: true
@@ -88,6 +90,14 @@ jobs:
           "framework_dependent_exe_path=$frameworkDependentExe" >> $env:GITHUB_OUTPUT
           "artifact_name=Zeitlind-$($env:RELEASE_VERSION)-win-x64" >> $env:GITHUB_OUTPUT
 
+      - name: Attest both Desktop executables
+        id: attest
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            ${{ steps.assets.outputs.self_contained_exe_path }}
+            ${{ steps.assets.outputs.framework_dependent_exe_path }}
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v7
         with:
@@ -103,6 +113,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
           SELF_CONTAINED_EXE_PATH: ${{ steps.assets.outputs.self_contained_exe_path }}
           FRAMEWORK_DEPENDENT_EXE_PATH: ${{ steps.assets.outputs.framework_dependent_exe_path }}
         run: |
@@ -128,6 +139,8 @@ jobs:
             ''
             ('- **未安装运行时或不确定**。下载 `{0}`，内置 .NET 11 Desktop Runtime。' -f $selfContainedName)
             ('- **已安装 .NET 11 Desktop Runtime（Windows x64）**。下载 `{0}`，这是体积更小的精简版。' -f $frameworkDependentName)
+            ''
+            "[查看构建来源证明]($env:ATTESTATION_URL) · [验证下载文件]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/$checkedOutCommit/README.md#验证下载文件)"
             '<!-- /zeitlind-downloads -->'
           ) -join "`n"
           $notesPath = Join-Path $env:RUNNER_TEMP 'zeitlind-release-notes.md'

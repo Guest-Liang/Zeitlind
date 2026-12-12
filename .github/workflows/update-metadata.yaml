@@ -41,9 +41,9 @@ jobs:
           set -euo pipefail
 
           open_pr="$(
-            gh pr list --repo "$GITHUB_REPOSITORY" --base "$BASE_BRANCH" \
-              --state open --head "$UPDATE_BRANCH" --limit 1 --json number \
-              --jq '.[0].number // empty'
+            gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f base="$BASE_BRANCH" -f head="$GITHUB_REPOSITORY_OWNER:$UPDATE_BRANCH" \
+              --jq 'map(select(.head.repo.id == .base.repo.id))[0].number // empty'
           )"
           ref="refs/heads/$UPDATE_BRANCH"
           pending_base=""

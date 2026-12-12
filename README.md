@@ -25,7 +25,7 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 
 ## 使用方法
 
-请前往 [GitHub Releases](https://github.com/Guest-Liang/Zeitlind/releases/latest) 下载，版本选择说明见 Release 正文。
+请前往 [GitHub Releases](https://github.com/Guest-Liang/Zeitlind/releases/latest) 下载，版本选择说明见 Release 正文。运行前可先[验证下载文件](#验证下载文件)。
 
 首次启动时，程序会把包内依赖解压到本机临时缓存。
 
@@ -36,6 +36,19 @@ Zeitlind 是 Windows x64 下的游戏成就导出工具。[.NET 11 硬件要求]
 5. 选择导出格式并点击“保存文件”。默认写入 EXE 旁边的 `Exports` 文件夹，可以直接打开输出目录。遇到文件写入错误时，当前窗口会保留结果，可以重试或选择其他目录保存。
 
 连接等待上限为 30 秒，连接后读取组件的就绪等待上限为 135 秒。读到完整成就前可随时取消采集。读到后，如果还在确认 UID 或关闭游戏，可点“结束等待”，清理完成后仍可保存成就。关闭窗口时会提示是否放弃未保存的结果。
+
+### 验证下载文件
+
+Release 正文有“查看构建来源证明”链接，自包含版和精简版都可以验证。安装 [GitHub CLI](https://cli.github.com/) 并用 `gh auth login` 登录后，在 PowerShell 中运行以下命令，按提示粘贴下载的 EXE 完整路径。
+
+```powershell
+$exe = (Read-Host 'EXE 完整路径').Trim('"')
+gh attestation verify "$exe" --repo Guest-Liang/Zeitlind `
+  --signer-workflow Guest-Liang/Zeitlind/.github/workflows/release.yaml `
+  --deny-self-hosted-runners
+```
+
+验证通过表示文件内容与本仓库的[发布工作流](.github/workflows/release.yaml)在 GitHub 托管环境中签发的证明一致。
 
 ## 游戏识别与兼容性检查
 
