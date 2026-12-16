@@ -8,7 +8,7 @@ internal static unsafe class PacketHook
     /// <summary>
     /// 解析器定位方式的版本。定位规则或被 Hook 函数的语义改变时递增。
     /// </summary>
-    public const int LocatorVersion = 2;
+    public const int LocatorVersion = 3;
 
     private const uint HeadMagic = 0x0123_4567;
     private const uint TailMagic = 0x89AB_CDEF;

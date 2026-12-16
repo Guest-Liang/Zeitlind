@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Zeitlind.Hook.Common;
 
 /// <summary>
@@ -5,9 +7,14 @@ namespace Zeitlind.Hook.Common;
 /// </summary>
 public static unsafe class Il2CppByteArray
 {
-    // 64 位 IL2CPP Il2CppArray 头布局：klass (8) + monitor (8) + bounds (8) + max_length (8) = 0x20。
-    private const int LengthOffset = 0x18;
-    private const int DataOffset = 0x20;
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct ArrayHeader
+    {
+        public readonly nint Klass;
+        public readonly nint Monitor;
+        public readonly nint Bounds;
+        public readonly nuint MaxLength;
+    }
 
     public static bool TryGetData(nint managedArray, out byte* data, out nuint length)
     {
@@ -18,8 +25,9 @@ public static unsafe class Il2CppByteArray
             return false;
         }
 
-        length = *(nuint*)(managedArray + LengthOffset);
-        data = (byte*)managedArray + DataOffset;
+        var header = (ArrayHeader*)managedArray;
+        length = header->MaxLength;
+        data = (byte*)(header + 1);
         return true;
     }
 }

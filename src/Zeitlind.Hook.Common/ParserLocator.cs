@@ -27,7 +27,6 @@ public readonly record struct ParserLocation(nint Address, uint Rva, int PatchSi
 public static unsafe class ParserLocator
 {
     private const int JumpSize = 14;
-    private const uint ImageScnMemExecute = 0x20000000;
     private const int MaxPatchSize = 32;
     private const int MaxMagicHits = 256;
 
@@ -151,11 +150,31 @@ public static unsafe class ParserLocator
     {
         foreach (var hit in hits)
         {
-            if (!TryResolveFunction(pe, functionTable, functionCount, hit, out var begin, out var end, out var unwind))
+            if (
+                !PeImage.TryFindRuntimeFunction(
+                    functionTable,
+                    functionCount,
+                    hit,
+                    out var begin,
+                    out var end,
+                    out var unwind
+                )
+            )
             {
                 // 落在任何函数之外的命中只是恰好相同的数据，忽略
                 continue;
             }
+
+            ValidateRuntimeFunction(pe, begin, end, unwind);
+            if (end - hit < sizeof(uint))
+            {
+                continue;
+            }
+
+            // 先在命中所在的函数片段内检查指令，再沿展开信息归并到主函数。
+            var prefix = new ReadOnlySpan<byte>(pe.Image + begin, checked((int)(hit - begin)));
+            var comparesMagic = IsCompareImmediate(prefix);
+            FollowChainedUnwindInfo(pe, ref begin, ref end, ref unwind);
 
             Candidate? candidate = null;
             foreach (var item in candidates)
@@ -187,7 +206,7 @@ public static unsafe class ParserLocator
                 candidate.HasTail = true;
             }
 
-            candidate.ComparesMagic |= IsCompareImmediate(pe, hit);
+            candidate.ComparesMagic |= comparesMagic;
         }
     }
 
@@ -204,7 +223,7 @@ public static unsafe class ParserLocator
             var section = pe.GetSection(sectionIndex);
 
             if (
-                (section.Characteristics & ImageScnMemExecute) == 0
+                (section.Characteristics & NativeMethods.ImageScnMemExecute) == 0
                 || section.VirtualSize < sizeof(uint)
                 || section.VirtualAddress >= pe.ImageSize
             )
@@ -247,26 +266,6 @@ public static unsafe class ParserLocator
         }
     }
 
-    private static bool TryResolveFunction(
-        PeImage pe,
-        byte* functionTable,
-        int functionCount,
-        uint rva,
-        out uint begin,
-        out uint end,
-        out uint unwind
-    )
-    {
-        if (!PeImage.TryFindRuntimeFunction(functionTable, functionCount, rva, out begin, out end, out unwind))
-        {
-            return false;
-        }
-
-        ValidateRuntimeFunction(pe, begin, end, unwind);
-        FollowChainedUnwindInfo(pe, ref begin, ref end, ref unwind);
-        return true;
-    }
-
     /// <summary>
     /// 大函数可能被拆成多个 RUNTIME_FUNCTION 片段，片段的 UNWIND_INFO 用
     /// UNW_FLAG_CHAININFO 指回主体。沿链回到真正的函数入口。
@@ -303,76 +302,48 @@ public static unsafe class ParserLocator
     }
 
     /// <summary>
-    /// 判断 <paramref name="magicRva"/> 处的 4 字节是否是某条比较指令的 imm32。
-    /// 覆盖 <c>3D id</c>（cmp eax, imm32）和 <c>[REX] 81 /7 ... id</c>
-    /// （cmp r/m32, imm32，含寄存器与内存两种寻址）。
+    /// 判断魔数是否紧跟在 cmp eax 或 cmp r/m32 的操作数编码之后。
+    /// REX 扩展寄存器编号，不影响从操作码到立即数的距离。
     /// </summary>
-    private static bool IsCompareImmediate(PeImage pe, uint magicRva)
+    private static bool IsCompareImmediate(ReadOnlySpan<byte> prefix)
     {
-        if (
-            magicRva >= 1
-            && pe.ContainsRange(magicRva - 1, 1)
-            && *pe.GetPointer(magicRva - 1, 1, "魔数比较指令") == 0x3D
-        )
+        if (prefix is [.., 0x3D]) // cmp eax, imm32
         {
             return true;
         }
 
-        for (uint back = 2; back <= 11 && back <= magicRva; back++)
+        // 81 /7 后可能有 SIB 和位移，立即数必须恰好从魔数开始。
+        const int maxLength = 2 + 1 + sizeof(int);
+        for (var length = 2; length <= Math.Min(prefix.Length, maxLength); length++)
         {
-            var instructionRva = magicRva - back;
-            if (!pe.ContainsRange(instructionRva, back))
+            var code = prefix[^length..];
+            var modrm = code[1];
+            if (code[0] != 0x81 || (modrm & 0x38) != 0x38)
             {
                 continue;
             }
 
-            var instruction = new ReadOnlySpan<byte>(
-                pe.GetPointer(instructionRva, back, "魔数比较指令"),
-                checked((int)back)
-            );
-            var index = 0;
-
-            if ((instruction[index] & 0xF0) == 0x40)
-            {
-                index++;
-            }
-
-            if ((uint)index >= (uint)instruction.Length || instruction[index] != 0x81)
-            {
-                continue;
-            }
-
-            index++;
-            if ((uint)index >= (uint)instruction.Length)
-            {
-                continue;
-            }
-
-            var modrm = instruction[index];
-            if ((modrm & 0x38) != 0x38)
-            {
-                continue;
-            }
-
-            index++;
             var mod = modrm >> 6;
-            var rm = modrm & 0x07;
-
-            if (mod != 3 && rm == 4)
+            var baseRegister = modrm & 7;
+            var index = 2;
+            if (mod != 3 && baseRegister == 4)
             {
-                index++;
+                if (index == length)
+                {
+                    continue;
+                }
+
+                baseRegister = code[index++] & 7;
             }
 
-            if (mod == 1)
+            var displacement = mod switch
             {
-                index += 1;
-            }
-            else if (mod == 2 || (mod == 0 && rm == 5))
-            {
-                index += 4;
-            }
-
-            if (index == instruction.Length)
+                0 when baseRegister == 5 => sizeof(int), // RIP 相对或无基址的 SIB
+                1 => sizeof(sbyte),
+                2 => sizeof(int),
+                _ => 0,
+            };
+            if (index + displacement == length)
             {
                 return true;
             }
@@ -392,7 +363,6 @@ public static unsafe class ParserLocator
     /// </summary>
     private static int ComputeRelocatablePatchSize(PeImage pe, uint functionRva, uint functionEndRva, uint unwindRva)
     {
-        ValidateRuntimeFunction(pe, functionRva, functionEndRva, unwindRva);
         var info = pe.GetPointer(unwindRva, 4, "UNWIND_INFO 头");
         var version = (byte)(info[0] & 0x07);
         if (version != 1)
@@ -408,7 +378,7 @@ public static unsafe class ParserLocator
         var codeCount = info[2];
         var codesRva = checked(unwindRva + 4U);
         var codeBytes = checked((uint)codeCount * 2U);
-        var codes = pe.GetPointer(codesRva, codeBytes, "UNWIND_CODE");
+        var codes = new ReadOnlySpan<byte>(pe.GetPointer(codesRva, codeBytes, "UNWIND_CODE"), (int)codeBytes);
 
         Span<int> operationSlots = stackalloc int[byte.MaxValue + 1];
         var operationCount = 0;
@@ -428,36 +398,21 @@ public static unsafe class ParserLocator
         }
 
         var consumed = 0;
-        var functionLength = checked((int)(functionEndRva - functionRva));
+        var prologLength = (int)Math.Min(info[1], functionEndRva - functionRva);
+        var prolog = new ReadOnlySpan<byte>(pe.Image + functionRva, prologLength);
 
         // UNWIND_CODE 按执行顺序倒序存放，倒着遍历即为序言的执行顺序。
         for (var index = operationCount - 1; index >= 0; index--)
         {
-            var current = operationSlots[index];
-            var endOffset = codes[current * 2];
-            var operation = (byte)(codes[(current * 2) + 1] & 0x0F);
-            var operationInfo = (byte)(codes[(current * 2) + 1] >> 4);
-
-            if (consumed >= functionLength)
+            var unwind = codes[(operationSlots[index] * 2)..];
+            var endOffset = unwind[0];
+            if (
+                endOffset <= consumed
+                || endOffset > prolog.Length
+                || !MatchesUnwindOperation(prolog[consumed..endOffset], unwind)
+            )
             {
-                break;
-            }
-
-            var available = Math.Min(7, functionLength - consumed);
-            var codeRva = checked(functionRva + checked((uint)consumed));
-            var code = new ReadOnlySpan<byte>(
-                pe.GetPointer(codeRva, checked((uint)available), "解析器函数序言"),
-                available
-            );
-            if (!TryMeasureRelocatable(code, operation, operationInfo, out var length))
-            {
-                break;
-            }
-
-            if (consumed + length != endOffset)
-            {
-                // 两条 unwind 指令之间夹着未被 unwind 描述的指令（例如 RIP 相对的
-                // 栈保护读取），无法证明这段字节可以搬迁。
+                // 两个边界之间必须恰好是一条匹配的指令，不能夹有其他操作。
                 break;
             }
 
@@ -477,48 +432,48 @@ public static unsafe class ParserLocator
         operation switch
         {
             UwopPushNonvol or UwopAllocSmall or UwopSetFpreg or UwopPushMachframe => 1,
-            UwopAllocLarge => operationInfo == 0 ? 2 : 3,
+            UwopAllocLarge when operationInfo == 0 => 2,
+            UwopAllocLarge when operationInfo == 1 => 3,
             UwopSaveNonvol or UwopSaveXmm128 => 2,
             UwopSaveNonvolFar or UwopSaveXmm128Far => 3,
             _ => 0,
         };
 
     /// <summary>
-    /// 核对入口处的实际机器码是否正是该 unwind 操作应有的编码，并返回其长度。
-    /// 只接受 push 和栈分配；其余操作一律拒绝，因为无法在不做完整反汇编的前提下
-    /// 证明它们可以搬迁。
+    /// 只接受与展开信息记录的寄存器或栈大小一致的 push 和 sub rsp。
     /// </summary>
-    private static bool TryMeasureRelocatable(
-        ReadOnlySpan<byte> code,
-        byte operation,
-        byte operationInfo,
-        out int length
-    )
+    private static bool MatchesUnwindOperation(ReadOnlySpan<byte> code, ReadOnlySpan<byte> unwind)
     {
-        switch (operation)
+        var operation = unwind[1] & 0x0F;
+        var info = unwind[1] >> 4;
+        if (operation == UwopPushNonvol)
         {
-            case UwopPushNonvol when operationInfo >= 8:
-                length = 2;
-                return code.Length >= length && code[0] == 0x41 && code[1] == (byte)(0x50 + operationInfo - 8);
-
-            case UwopPushNonvol:
-                length = 1;
-                return code.Length >= length && code[0] == (byte)(0x50 + operationInfo);
-
-            // sub rsp, imm8
-            case UwopAllocSmall:
-                length = 4;
-                return code.Length >= length && code[0] == 0x48 && code[1] == 0x83 && code[2] == 0xEC;
-
-            // sub rsp, imm32
-            case UwopAllocLarge:
-                length = 7;
-                return code.Length >= length && code[0] == 0x48 && code[1] == 0x81 && code[2] == 0xEC;
-
-            default:
-                length = 0;
-                return false;
+            // push 的寄存器编号由操作码低三位和可选前缀的 REX.B 组成。
+            var register = code switch
+            {
+                [>= 0x50 and <= 0x57] => code[0] & 7,
+                [>= 0x40 and <= 0x4F, >= 0x50 and <= 0x57] => ((code[0] & 1) << 3) | (code[1] & 7),
+                _ => -1,
+            };
+            return register == info;
         }
+
+        // 展开信息按分配大小分类，指令按有符号立即数宽度编码。例如 128 字节
+        // 仍属于 ALLOC_SMALL，但 sub rsp 需要 imm32。
+        var stackSize = operation switch
+        {
+            UwopAllocSmall => (info + 1) * 8,
+            UwopAllocLarge when info == 0 => BinaryPrimitives.ReadUInt16LittleEndian(unwind[2..]) * 8,
+            UwopAllocLarge => BinaryPrimitives.ReadInt32LittleEndian(unwind[2..]),
+            _ => 0,
+        };
+        return stackSize > 0
+            && code switch
+            {
+                [0x48, 0x83, 0xEC, var size] => (sbyte)size == stackSize,
+                [0x48, 0x81, 0xEC, _, _, _, _] => BinaryPrimitives.ReadInt32LittleEndian(code[3..]) == stackSize,
+                _ => false,
+            };
     }
 
     private static byte[] ToLittleEndianBytes(uint value)

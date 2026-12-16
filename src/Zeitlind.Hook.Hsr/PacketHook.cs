@@ -8,10 +8,18 @@ internal static unsafe class PacketHook
     /// <summary>
     /// 解析器定位方式和被 Hook 函数 ABI 的版本。语义改变时递增。
     /// </summary>
-    public const int LocatorVersion = 1;
+    public const int LocatorVersion = 2;
 
     private const uint HeadMagic = 0x9D74_C714;
     private const uint TailMagic = 0xD7A1_52C8;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct BufferView
+    {
+        public readonly nint ManagedArray;
+        public readonly uint Offset;
+        public readonly int AvailableLength;
+    }
 
     private static readonly PacketHookState HookState = new();
     internal static readonly HookFrameTransport Transport = new();
@@ -40,31 +48,19 @@ internal static unsafe class PacketHook
     {
         var result = _original(parser, bufferView, xorKey);
 
-        if (result == 1)
+        if (result == 1 && bufferView != 0)
         {
             try
             {
-                Capture(bufferView);
+                var view = (BufferView*)bufferView;
+                _ = CaptureTransport.TryEnqueue(view->ManagedArray, view->Offset, view->AvailableLength);
             }
             catch
             {
-                // Never let exporter failures escape into the game.
+                // 不能让导出器的异常影响到游戏
             }
         }
 
         return result;
-    }
-
-    private static void Capture(nint bufferView)
-    {
-        if (bufferView == 0)
-        {
-            return;
-        }
-
-        var managedArray = *(nint*)bufferView;
-        var offset = *(uint*)(bufferView + 8);
-        var availableLength = *(int*)(bufferView + 12);
-        _ = CaptureTransport.TryEnqueue(managedArray, offset, availableLength);
     }
 }

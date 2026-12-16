@@ -81,13 +81,13 @@ internal sealed class GiCnGameModule : IGameModule
     {
         private static readonly GenshinAchievementProtocolProfile Profile = new()
         {
-            FullSnapshotCommandId = 4164,
-            RecordFieldPath = "$.9[]",
-            IdFieldNumber = 9,
-            StatusFieldNumber = 7,
-            FinishTimestampFieldNumber = 4,
-            ProgressFieldNumber = 6,
-            TotalProgressFieldNumber = 8,
+            FullSnapshotCommandId = 23781,
+            RecordFieldPath = "$.10[]",
+            IdFieldNumber = 11,
+            StatusFieldNumber = 6,
+            FinishTimestampFieldNumber = 8,
+            ProgressFieldNumber = 12,
+            TotalProgressFieldNumber = 3,
             PackedVarintFieldNumbers = [],
         };
 
