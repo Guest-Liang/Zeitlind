@@ -8,7 +8,7 @@ internal static unsafe class PacketHook
     /// <summary>
     /// 解析器定位方式、10+2 帧布局和解压调用点的版本。语义改变时递增。
     /// </summary>
-    public const int LocatorVersion = 1;
+    public const int LocatorVersion = 2;
 
     private const string ModuleName = "YuanShen.exe";
     private const uint HeadMagic = 0x4567;

@@ -5,43 +5,8 @@ namespace Zeitlind.Hook.Genshin;
 
 internal readonly unsafe struct GenshinPacketDecompress
 {
-    private static ReadOnlySpan<byte> CallSitePattern =>
-        [
-            0x48,
-            0x8B,
-            0x0D, // mov rcx, [rip+disp32]
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x48,
-            0x8B,
-            0x15, // mov rdx, [rip+disp32]
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x4C,
-            0x63,
-            0xCE, // movsxd r9, esi
-            0x48,
-            0x89,
-            0x7C,
-            0x24,
-            0x28, // mov [rsp+28h], rdi
-            0x48,
-            0x89,
-            0x44,
-            0x24,
-            0x20, // mov [rsp+20h], rax
-            0xE8, // call rel32
-            0x00,
-            0x00,
-            0x00,
-            0x00,
-            0x85,
-            0xC0, // test eax, eax
-        ];
+    private const int CallSiteLength = 34;
+    private const int CallOffset = 27;
 
     private readonly delegate* unmanaged<nint, nint, byte*, uint, void*, uint, byte> _decompress;
     private readonly nint _tcpStatePtr;
@@ -67,7 +32,7 @@ internal readonly unsafe struct GenshinPacketDecompress
 
         var pe = PeImage.Open(moduleBase, "YuanShen.exe");
         var parserRva = parser.Rva;
-        if (!pe.ContainsRange(parserRva, 34))
+        if (!pe.ContainsRange(parserRva, CallSiteLength))
         {
             throw new InvalidDataException("原神解析器范围过小，无法扫描解压调用");
         }
@@ -75,11 +40,10 @@ internal readonly unsafe struct GenshinPacketDecompress
         var functionEnd = FindFunctionEnd(pe, parserRva);
         var functionLength = checked((int)(functionEnd - parserRva));
         var body = new ReadOnlySpan<byte>(pe.GetPointer(parserRva, (uint)functionLength, "原神解析器"), functionLength);
-        var pattern = CallSitePattern;
         var hit = -1;
-        for (var offset = 0; offset <= body.Length - pattern.Length; offset++)
+        for (var offset = 0; offset <= body.Length - CallSiteLength; offset++)
         {
-            if (!IsCallSite(body.Slice(offset, pattern.Length)))
+            if (!IsCallSite(body.Slice(offset, CallSiteLength)))
             {
                 continue;
             }
@@ -100,7 +64,7 @@ internal readonly unsafe struct GenshinPacketDecompress
         var site = (byte*)parser.Address + hit;
         var tcpStatePtr = ReadRipRelative(site, 3);
         var sharedInfoPtr = ReadRipRelative(site + 7, 3);
-        var call = site + 27;
+        var call = site + CallOffset;
         var decompress = (nint)(call + 5 + *(int*)(call + 1));
         var image = (byte*)moduleBase;
         var imageSize = (nuint)pe.ImageSize;
@@ -163,21 +127,17 @@ internal readonly unsafe struct GenshinPacketDecompress
 
     private static bool IsCallSite(ReadOnlySpan<byte> window)
     {
-        var pattern = CallSitePattern;
-        for (var index = 0; index < pattern.Length; index++)
-        {
-            if (index is 3 or 4 or 5 or 6 or 10 or 11 or 12 or 13 or 28 or 29 or 30 or 31)
-            {
-                continue;
-            }
-
-            if (window[index] != pattern[index])
-            {
-                return false;
-            }
-        }
-
-        return true;
+        // 两个长度的源寄存器从 7.2 的 esi/rdi 变为 7.3 的 r15d/rbp。
+        // 只忽略 REX 和 ModR/M 中的源寄存器位，仍要求长度传给 r9 和 [rsp+28h]。
+        return window[..3] is [0x48, 0x8B, 0x0D] // mov rcx, [rip+disp32]
+            && window[7..10] is [0x48, 0x8B, 0x15] // mov rdx, [rip+disp32]
+            && window[14..17] is [0x4C or 0x4D, 0x63, var input] // movsxd r9, r32
+            && (input & 0xF8) == 0xC8
+            && window[17..22] is [0x48 or 0x4C, 0x89, var output, 0x24, 0x28] // mov [rsp+28h], r64
+            && (output & 0xC7) == 0x44
+            && window[22..CallOffset] is [0x48, 0x89, 0x44, 0x24, 0x20] // mov [rsp+20h], rax
+            && window[CallOffset] == 0xE8 // call rel32
+            && window[32..] is [0x85, 0xC0]; // test eax, eax
     }
 
     private static nint ReadRipRelative(byte* instruction, int displacementOffset)
