@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using Zeitlind.Runtime;
@@ -12,6 +13,18 @@ public partial class App : Application
         Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
 
     private ApplicationLog? _log;
+
+    [ComImport, Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39")]
+    private class ShellWindows;
+
+    internal static void OpenWithExplorer(string target)
+    {
+        // IShellWindows.Item expects a uint for SWC_DESKTOP. An int would select a window by index.
+        const uint SwcDesktop = 8;
+        dynamic windows = new ShellWindows();
+        dynamic desktop = windows.Item(SwcDesktop) ?? throw new InvalidOperationException("无法连接到桌面资源管理器");
+        desktop.Document.Application.ShellExecute(target, "", "", "open", 1);
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {

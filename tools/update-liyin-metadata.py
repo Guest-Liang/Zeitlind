@@ -262,9 +262,7 @@ def main(argv=None):
         )
     for report in reports:
         if report["error"]:
-            warning = f"Warning ({report['source']}): {report['error']}"
-            print(warning, file=sys.stderr)
-            sources += f"- {warning}\n"
+            print(f"Warning ({report['source']}): {report['error']}", file=sys.stderr)
     write_check_summaries(
         args.summary, args.source_summary, f"{args.game.upper()} Liyin achievement metadata", result, sources
     )

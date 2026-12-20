@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Reflection;
 using System.Security;
 using System.Security.Cryptography;
+using Microsoft.Win32.SafeHandles;
 using Zeitlind.Runtime.Games;
 
 namespace Zeitlind.Runtime.Infrastructure;
@@ -24,13 +25,13 @@ internal static class EmbeddedHook
         var data = ReadAllBytes(source);
         var digest = Convert.ToHexString(SHA256.HashData(data));
         var directory = CreateProtectedStagingDirectory();
-        nint directoryHandle = 0;
-        FileStream? fileLock = null;
         var destination = Path.Combine(directory, Path.GetFileName(resourceName));
+        var directoryHandle = OpenAndLockDirectory(directory);
+        FileStream? fileLock = null;
+        var fileCreated = false;
 
         try
         {
-            directoryHandle = OpenAndLockDirectory(directory);
             using (
                 var output = new FileStream(
                     destination,
@@ -42,6 +43,7 @@ internal static class EmbeddedHook
                 )
             )
             {
+                fileCreated = true;
                 output.Write(data);
                 output.Flush(flushToDisk: true);
             }
@@ -59,20 +61,11 @@ internal static class EmbeddedHook
                 $"Hook 资源：{data.Length} bytes；SHA-256 {digest}；已写入本次运行专用的受保护目录"
             );
 
-            var result = new ExtractedHook(destination, directory, fileLock, directoryHandle);
-            fileLock = null;
-            directoryHandle = 0;
-            return result;
+            return new ExtractedHook(destination, fileLock, directoryHandle);
         }
         catch
         {
-            fileLock?.Dispose();
-            if (directoryHandle != 0)
-            {
-                NativeMethods.CloseHandle(directoryHandle);
-            }
-
-            DeleteStagingDirectoryBestEffort(directory, "回滚 Hook 临时目录失败");
+            Cleanup(directoryHandle, fileLock, fileCreated ? destination : null);
             throw;
         }
     }
@@ -123,49 +116,72 @@ internal static class EmbeddedHook
         }
     }
 
-    private static nint OpenAndLockDirectory(string directory)
+    private static SafeFileHandle OpenAndLockDirectory(string directory)
     {
         var handle = NativeMethods.CreateFile(
             directory,
-            desiredAccess: 0,
+            NativeMethods.FileListDirectory | NativeMethods.FileReadAttributes | NativeMethods.DeleteAccess,
             NativeMethods.FileShareRead | NativeMethods.FileShareWrite,
             securityAttributes: 0,
             NativeMethods.OpenExisting,
             NativeMethods.FileFlagBackupSemantics | NativeMethods.FileFlagOpenReparsePoint,
             templateFile: 0
         );
-        if (handle == NativeMethods.InvalidHandleValue)
+        if (handle.IsInvalid)
         {
             throw SuspendedGameProcess.NewWin32Exception("无法锁定 Hook 临时目录");
         }
 
-        return handle;
-    }
-
-    private static void DeleteStagingDirectory(string directory)
-    {
-        if (!Directory.Exists(directory))
-        {
-            return;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
-        {
-            File.Delete(file);
-        }
-
-        Directory.Delete(directory, recursive: false);
-    }
-
-    private static void DeleteStagingDirectoryBestEffort(string directory, string context)
-    {
         try
         {
-            DeleteStagingDirectory(directory);
+            const FileAttributes mask = FileAttributes.Directory | FileAttributes.ReparsePoint;
+            if ((File.GetAttributes(handle) & mask) != FileAttributes.Directory)
+            {
+                throw new IOException("Hook 临时目录必须是普通目录，不能是重解析点");
+            }
+
+            return handle;
         }
-        catch (Exception exception) when (exception is IOException or SecurityException or UnauthorizedAccessException)
+        catch
         {
-            ApplicationLog.WriteDebug($"{context}：{exception.Message}");
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private static void Cleanup(SafeFileHandle directoryHandle, FileStream? fileLock, string? createdPath)
+    {
+        using (directoryHandle)
+        {
+            try
+            {
+                fileLock?.Dispose();
+                if (createdPath is not null)
+                {
+                    File.Delete(createdPath);
+                }
+
+                // Delete the empty directory through the locked handle, without reopening its path.
+                byte delete = 1;
+                if (
+                    !NativeMethods.SetFileDisposition(
+                        directoryHandle,
+                        NativeMethods.FileDispositionInfo,
+                        in delete,
+                        sizeof(byte)
+                    )
+                )
+                {
+                    ApplicationLog.WriteDebug(
+                        $"删除 Hook 临时目录失败（Win32 {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()}）"
+                    );
+                }
+            }
+            catch (Exception exception)
+                when (exception is IOException or SecurityException or UnauthorizedAccessException)
+            {
+                ApplicationLog.WriteDebug($"清理 Hook 临时文件失败：{exception.Message}");
+            }
         }
     }
 
@@ -176,54 +192,15 @@ internal static class EmbeddedHook
         return destination.ToArray();
     }
 
-    internal sealed class ExtractedHook : IDisposable
+    internal sealed class ExtractedHook(string path, FileStream fileLock, SafeFileHandle directoryHandle) : IDisposable
     {
-        private readonly string _directory;
-        private FileStream? _fileLock;
-        private nint _directoryHandle;
-
-        internal ExtractedHook(string path, string directory, FileStream fileLock, nint directoryHandle)
-        {
-            Path = path;
-            _directory = directory;
-            _fileLock = fileLock;
-            _directoryHandle = directoryHandle;
-        }
-
-        internal string Path { get; }
+        internal string Path { get; } = path;
 
         public void Dispose()
         {
-            _fileLock?.Dispose();
-            _fileLock = null;
-
-            try
+            if (!directoryHandle.IsClosed)
             {
-                foreach (var file in Directory.EnumerateFiles(_directory, "*", SearchOption.TopDirectoryOnly))
-                {
-                    File.Delete(file);
-                }
-            }
-            catch (Exception exception)
-                when (exception is IOException or SecurityException or UnauthorizedAccessException)
-            {
-                ApplicationLog.WriteDebug($"删除 Hook 临时文件失败：{exception.Message}");
-            }
-
-            if (_directoryHandle != 0)
-            {
-                NativeMethods.CloseHandle(_directoryHandle);
-                _directoryHandle = 0;
-            }
-
-            try
-            {
-                Directory.Delete(_directory, recursive: false);
-            }
-            catch (Exception exception)
-                when (exception is IOException or SecurityException or UnauthorizedAccessException)
-            {
-                ApplicationLog.WriteDebug($"删除 Hook 临时目录失败：{exception.Message}");
+                Cleanup(directoryHandle, fileLock, Path);
             }
         }
     }

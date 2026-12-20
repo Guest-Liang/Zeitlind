@@ -14,7 +14,7 @@ public sealed class HookFrameTransport
     private readonly AutoResetEvent _queueChanged = new(false);
 
     private NamedPipeClientStream? _pipe;
-    private int _queuedBytes;
+    private long _queuedBytes;
     private int _shutdown;
     private int _connected;
 

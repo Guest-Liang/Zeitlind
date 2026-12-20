@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Zeitlind.Runtime.Games;
 
 namespace Zeitlind.Runtime.Infrastructure;
 
@@ -42,6 +43,10 @@ internal sealed class SuspendedGameProcess : IDisposable
         Array.Resize(ref commandLine, commandLine.Length + 1);
 
         var startupInfo = new NativeMethods.StartupInfo { Size = checked((uint)sizeof(NativeMethods.StartupInfo)) };
+
+        // Keep the verified EXE open without write or delete sharing until CreateProcess returns.
+        using var executable = File.OpenHandle(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        MiHoYoInstallationValidator.ValidateExecutableSignature(fullPath, executable);
 
         var jobHandle = CreateKillOnCloseJob();
         var processInformation = default(NativeMethods.ProcessInformation);

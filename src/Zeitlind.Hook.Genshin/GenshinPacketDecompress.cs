@@ -108,7 +108,7 @@ internal readonly unsafe struct GenshinPacketDecompress
             return false;
         }
 
-        var output = GC.AllocateUninitializedArray<byte>(checked((int)unzipLength));
+        var output = new byte[checked((int)unzipLength)];
         fixed (byte* sourcePointer = source)
         fixed (byte* destinationPointer = output)
         {

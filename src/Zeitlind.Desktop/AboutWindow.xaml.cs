@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using Zeitlind.Runtime;
@@ -52,9 +50,9 @@ public partial class AboutWindow : Window
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            App.OpenWithExplorer(target);
         }
-        catch (Win32Exception exception)
+        catch (Exception exception)
         {
             FeedbackText.Text = $"{failureMessage}{Environment.NewLine}{exception.Message}";
         }

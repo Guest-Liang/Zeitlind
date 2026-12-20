@@ -1,9 +1,74 @@
+using System.Security.Cryptography.X509Certificates;
+using Microsoft.Win32.SafeHandles;
 using Zeitlind.Runtime.Infrastructure;
 
 namespace Zeitlind.Runtime.Games;
 
 internal static class MiHoYoInstallationValidator
 {
+    public static unsafe void ValidateExecutableSignature(string executablePath, SafeFileHandle executable)
+    {
+        const string expectedPublisher = "miHoYo Co.,Ltd.";
+        // X.509 证书主体中组织名称（O，organizationName）的标准 OID，用于核对签名发布者（RFC 4519 §2.19）。
+        const string organizationNameOid = "2.5.4.10";
+        fixed (char* path = executablePath)
+        {
+            var file = new NativeMethods.WinTrustFileInfo
+            {
+                Size = (uint)sizeof(NativeMethods.WinTrustFileInfo),
+                FilePath = path,
+                FileHandle = executable.DangerousGetHandle(),
+            };
+            var trust = new NativeMethods.WinTrustData
+            {
+                Size = (uint)sizeof(NativeMethods.WinTrustData),
+                UiChoice = NativeMethods.WtdUiNone,
+                UnionChoice = NativeMethods.WtdChoiceFile,
+                File = &file,
+                StateAction = NativeMethods.WtdStateActionVerify,
+            };
+            var policy = NativeMethods.WinTrustActionGenericVerifyV2;
+            try
+            {
+                var status = NativeMethods.WinVerifyTrust(NativeMethods.InvalidHandleValue, in policy, ref trust);
+                if (status != 0)
+                {
+                    throw new InvalidDataException(
+                        $"游戏 EXE 数字签名验证失败（0x{status:X8}），请使用米哈游启动器修复游戏文件后重试。"
+                    );
+                }
+
+                // Read the signer of the signature Windows verified, not a separate certificate from the file.
+                var provider = NativeMethods.WTHelperProvDataFromStateData(trust.StateData);
+                var signer = provider == 0 ? 0 : NativeMethods.WTHelperGetProvSignerFromChain(provider, 0, 0, 0);
+                var leaf = signer == 0 ? null : NativeMethods.WTHelperGetProvCertFromChain(signer, 0);
+                if (leaf == null || leaf->Certificate == 0)
+                {
+                    throw new InvalidDataException("无法读取游戏 EXE 的签名证书，已取消启动。");
+                }
+
+                using var certificate = new X509Certificate2(leaf->Certificate);
+                var publisher = certificate
+                    .SubjectName.EnumerateRelativeDistinguishedNames()
+                    .FirstOrDefault(static name =>
+                        !name.HasMultipleElements && name.GetSingleElementType().Value == organizationNameOid
+                    )
+                    ?.GetSingleElementValue();
+                if (!string.Equals(publisher, expectedPublisher, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        $"游戏 EXE 的签名发布者与米哈游不符（{publisher ?? "缺少组织名称"}），请检查游戏路径。"
+                    );
+                }
+            }
+            finally
+            {
+                trust.StateAction = NativeMethods.WtdStateActionClose;
+                _ = NativeMethods.WinVerifyTrust(NativeMethods.InvalidHandleValue, in policy, ref trust);
+            }
+        }
+    }
+
     public static void ValidateAppInfo(
         string appInfoPath,
         string expectedPublisher,

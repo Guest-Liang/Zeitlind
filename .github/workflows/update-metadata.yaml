@@ -104,7 +104,10 @@ jobs:
               cp "$reports/$game.md" "$reports/$game-sources.md"
             fi
             echo "::group::Check $game metadata"
+            marker="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+            echo "::stop-commands::$marker"
             cat "$reports/$game.log"
+            printf '\n::%s::\n' "$marker"
             echo "::endgroup::"
             cat "$reports/$game.md" >> "$GITHUB_STEP_SUMMARY"
             echo >> "$GITHUB_STEP_SUMMARY"

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace Zeitlind.Runtime.Infrastructure;
 
@@ -22,11 +23,15 @@ internal static partial class NativeMethods
     internal const uint GetModuleHandleExUnchangedRefCount = 0x0000_0002;
     internal const uint GetModuleHandleExFromAddress = 0x0000_0004;
     internal const uint SddlRevision1 = 1;
+    internal const uint FileListDirectory = 0x0000_0001;
+    internal const uint FileReadAttributes = 0x0000_0080;
+    internal const uint DeleteAccess = 0x0001_0000;
     internal const uint FileShareRead = 0x0000_0001;
     internal const uint FileShareWrite = 0x0000_0002;
     internal const uint OpenExisting = 3;
     internal const uint FileFlagOpenReparsePoint = 0x0020_0000;
     internal const uint FileFlagBackupSemantics = 0x0200_0000;
+    internal const int FileDispositionInfo = 4;
     internal const int ErrorFileExists = 80;
     internal const int ErrorAlreadyExists = 183;
 
@@ -198,7 +203,7 @@ internal static partial class NativeMethods
         SetLastError = true,
         StringMarshalling = StringMarshalling.Utf16
     )]
-    internal static partial nint CreateFile(
+    internal static partial SafeFileHandle CreateFile(
         string fileName,
         uint desiredAccess,
         uint shareMode,
@@ -206,6 +211,15 @@ internal static partial class NativeMethods
         uint creationDisposition,
         uint flagsAndAttributes,
         nint templateFile
+    );
+
+    [LibraryImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetFileDisposition(
+        SafeFileHandle file,
+        int informationClass,
+        in byte deleteFile,
+        uint bufferSize
     );
 
     [LibraryImport("kernel32.dll", EntryPoint = "LocalFree")]

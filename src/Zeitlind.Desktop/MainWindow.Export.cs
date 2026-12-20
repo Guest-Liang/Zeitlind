@@ -252,7 +252,7 @@ public partial class MainWindow
         }
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(directory) { UseShellExecute = true });
+            App.OpenWithExplorer(directory);
         }
         catch (Exception exception)
         {

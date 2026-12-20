@@ -58,6 +58,8 @@ gh attestation verify "$exe" --repo Guest-Liang/Zeitlind `
 | 崩坏：星穹铁道国服 | `StarRail.exe` | `HKCU\Software\miHoYo\HYP\1_1\hkrpg_cn\GameInstallPath` |
 | 原神国服 | `YuanShen.exe` | `HKCU\Software\miHoYo\HYP\1_1\hk4e_cn\GameInstallPath` |
 
+无论通过注册表识别还是手动选择，Zeitlind 都会在启动游戏前通过 Windows 验证游戏 EXE 的数字签名，并核对签名证书中的组织名称是否为 `miHoYo Co.,Ltd.`。验证失败时不会启动游戏。
+
 ## 从源码构建
 
 从源码构建需要 `global.json` 指定的 .NET 11 SDK。构建原生 Hook 还需要 Visual Studio 的 C++ 桌面开发工具链和 Windows SDK。
@@ -101,7 +103,7 @@ GitHub Actions 的成就元数据工作流（`.github/workflows/update-metadata.
 
 汇总 PR 按默认分支的 `ApplicationBuildInfo.Version` 加一次 Patch，例如 `3.5.9 → 3.5.10`。同次运行更新多个游戏，使用同一个新版本。PR 正文按默认分支与最终待合并的目录统计新增、移除和修改的成就，Actions 摘要记录当次检查的增量。
 
-绝区零和星铁各自比较 Liyin 的 GitHub 和网站目录，按目录内最高 `Version` 的数字大小选源，同版优先 GitHub。单个来源下载或校验失败时使用另一个有效来源。候选的版本需达到本地版本，条目数需至少为本地目录的 80%。两个来源都不可用时检查失败。Actions 摘要和 PR 会记录来源比较、所选 URL、SHA-256，以及适用的 GitHub commit/blob。两站的当前目录都位于 `/jsons/`。
+绝区零和星铁各自比较 Liyin 的 GitHub 和网站目录，按目录内最高 `Version` 的数字大小选源，同版优先 GitHub。单个来源下载或校验失败时使用另一个有效来源。候选的版本需达到本地版本，条目数需至少为本地目录的 80%。两个来源都不可用时检查失败。Actions 摘要和 PR 会记录来源比较、所选 URL、SHA-256，以及适用的 GitHub commit/blob。来源标为 `[rejected]` 时，可在 Actions 的 `Check all catalogs in parallel` 步骤中查看对应游戏的详细错误。两站的当前目录都位于 `/jsons/`。
 
 - 绝区零 [GitHub 目录](https://github.com/Ticca-Liyin/zzz.liyin.space/blob/main/src/jsons/AchievementInfo.json) · [网站目录](https://zzz.liyin.space/jsons/AchievementInfo.json)
 - 星铁 [GitHub 目录](https://github.com/Ticca-Liyin/liyin.space/blob/master/src/jsons/AchievementInfo.json) · [网站目录](https://liyin.space/jsons/AchievementInfo.json)

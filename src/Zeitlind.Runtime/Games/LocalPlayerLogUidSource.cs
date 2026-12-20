@@ -201,24 +201,25 @@ internal sealed class LocalPlayerLogUidSource
                 }
 
                 HasChangedSinceBaseline = true;
+                var available = stamp.Length - _offset;
+                if (available <= 0)
+                {
+                    return false;
+                }
+
                 using var stream = new FileStream(
                     _path,
                     FileMode.Open,
                     FileAccess.Read,
                     FileShare.ReadWrite | FileShare.Delete
                 );
-                var available = stream.Length - _offset;
-                if (available <= 0)
-                {
-                    return false;
-                }
-
+                // Leave anything appended after this snapshot for the next poll.
                 var bytesToRead = (int)Math.Min(available, MaximumReadBytes);
-                var readStart = available > MaximumReadBytes ? stream.Length - MaximumReadBytes : _offset;
+                var readStart = stamp.Length - bytesToRead;
                 var newBytes = GC.AllocateUninitializedArray<byte>(bytesToRead);
                 stream.Seek(readStart, SeekOrigin.Begin);
                 stream.ReadExactly(newBytes);
-                _offset = stream.Length;
+                _offset = stream.Position;
                 _checkpoint = ReadCheckpoint(stream, _offset);
 
                 byte[] overlap = !_isValueFile && readStart == previousOffset ? _pendingTail : [];
