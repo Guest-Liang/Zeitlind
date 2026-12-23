@@ -2762,6 +2762,149 @@
     "Rarity": "Mid",
     "Version": "4.7"
   },
+  "4035801": {
+    "AchievementID": 4035801,
+    "SeriesID": 3,
+    "AchievementTitle": "黑暗的另一半",
+    "AchievementDesc": "若是无法逃离自己的影子，又如何能自由？<br><div style=\"color:#8790abff;\">※借助黑猫提供的「终末视界」，目睹命定的未来</div>",
+    "ParamList": [],
+    "Priority": 8218,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035802": {
+    "AchievementID": 4035802,
+    "SeriesID": 3,
+    "AchievementTitle": "火烈鸟之梦",
+    "AchievementDesc": "填饱一只小鸟的胃<br><div style=\"color:#8790abff;\">※成功收容第一卷胶片</div>",
+    "ParamList": [],
+    "Priority": 8217,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035803": {
+    "AchievementID": 4035803,
+    "SeriesID": 3,
+    "AchievementTitle": "恍若往昔又重来",
+    "AchievementDesc": "驯服一个狂躁的梦<br><div style=\"color:#8790abff;\">※从胶卷复现的记忆空间中挣脱</div>",
+    "ParamList": [],
+    "Priority": 8216,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035804": {
+    "AchievementID": 4035804,
+    "SeriesID": 3,
+    "AchievementTitle": "噢，船长，我的船长",
+    "AchievementDesc": "船长，亦是传奇<br><div style=\"color:#8790abff;\">※倾听另一位米哈伊尔的讲述</div>",
+    "ParamList": [],
+    "Priority": 8215,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035805": {
+    "AchievementID": 4035805,
+    "SeriesID": 3,
+    "AchievementTitle": "第三类接触",
+    "AchievementDesc": "旅途开始之前，电影散场之后…<br><div style=\"color:#8790abff;\">※见证通向异界的门扉敞开</div>",
+    "ParamList": [],
+    "Priority": 8214,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035806": {
+    "AchievementID": 4035806,
+    "SeriesID": 3,
+    "AchievementTitle": "壳中幽灵",
+    "AchievementDesc": "百足之虫，死而不僵<br><div style=\"color:#8790abff;\">※遭遇亚婆离的残存意识数据</div>",
+    "ParamList": [],
+    "Priority": 8213,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035807": {
+    "AchievementID": 4035807,
+    "SeriesID": 3,
+    "AchievementTitle": "花朵般的孩童暴君",
+    "AchievementDesc": "我们终将老去，但总有人永远年轻<br><div style=\"color:#8790abff;\">※从卡芙卡口中得知欧泊的过往</div>",
+    "ParamList": [],
+    "Priority": 8212,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035808": {
+    "AchievementID": 4035808,
+    "SeriesID": 3,
+    "AchievementTitle": "夺命一头鲨",
+    "AchievementDesc": "根本没有这种邦布<br><div style=\"color:#8790abff;\">※从尘灵的围攻中救下鲨牙布</div>",
+    "ParamList": [],
+    "Priority": 8211,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035809": {
+    "AchievementID": 4035809,
+    "SeriesID": 3,
+    "AchievementTitle": "代理人合作确认",
+    "AchievementDesc": "人潮人海中，有你有我<br><div style=\"color:#8790abff;\">※成功找回走失的艾莲</div>",
+    "ParamList": [],
+    "Priority": 8210,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035810": {
+    "AchievementID": 4035810,
+    "SeriesID": 3,
+    "AchievementTitle": "台前试镜",
+    "AchievementDesc": "老师，我家孩子能当童星吗？<br><div style=\"color:#8790abff;\">※挫败火花的Boss养成计划</div>",
+    "ParamList": [],
+    "Priority": 8209,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035811": {
+    "AchievementID": 4035811,
+    "SeriesID": 3,
+    "AchievementTitle": "延迟毕业",
+    "AchievementDesc": "愿力，请塑炼我！<br><div style=\"color:#8790abff;\">※阻止「邦王博士」跃升大妖怪</div>",
+    "ParamList": [],
+    "Priority": 8208,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035812": {
+    "AchievementID": 4035812,
+    "SeriesID": 3,
+    "AchievementTitle": "鲨不死我的都将让我更加强大",
+    "AchievementDesc": "聆听心愿，敲响心门<br><div style=\"color:#8790abff;\">※平息巨大化鲨牙布的暴走</div>",
+    "ParamList": [],
+    "Priority": 8207,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4035813": {
+    "AchievementID": 4035813,
+    "SeriesID": 3,
+    "AchievementTitle": "天外欢乐合唱班",
+    "AchievementDesc": "和声，来自星海以外<br><div style=\"color:#8790abff;\">※和伙伴们在卡拉OK欢聚</div>",
+    "ParamList": [],
+    "Priority": 8206,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
   "4040101": {
     "AchievementID": 4040101,
     "SeriesID": 4,
@@ -7230,6 +7373,103 @@
     "Priority": 6321,
     "Rarity": "Low",
     "Version": "4.7"
+  },
+  "4045801": {
+    "AchievementID": 4045801,
+    "SeriesID": 4,
+    "AchievementTitle": "鲨人回忆",
+    "AchievementDesc": "没有人比我更擅长丢沙包。<br><div style=\"color:#8790abff;\">※在「危局强袭战」中击倒鲨牙布</div>",
+    "ParamList": [],
+    "Priority": 6320,
+    "Rarity": "Low",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4045802": {
+    "AchievementID": 4045802,
+    "SeriesID": 4,
+    "AchievementTitle": "一双慧眼，明察秋毫",
+    "AchievementDesc": "说你是，你就是，不是也是。<br><div style=\"color:#8790abff;\">※完成「寻找伪人」的玩法</div>",
+    "ParamList": [],
+    "Priority": 6319,
+    "Rarity": "Low",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4045803": {
+    "AchievementID": 4045803,
+    "SeriesID": 4,
+    "AchievementTitle": "异常现象：信条",
+    "AchievementDesc": "围观某人背诵开拓信条。<br><div style=\"color:#8790abff;\">※在异容所发现被困的三月七</div>",
+    "ParamList": [],
+    "Priority": 6318,
+    "Rarity": "Low",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4045804": {
+    "AchievementID": 4045804,
+    "SeriesID": 4,
+    "AchievementTitle": "二次创作，告一段落",
+    "AchievementDesc": "破碎的世界是否在催生越来越破碎的事物，只有时间能给出答案。<br><div style=\"color:#8790abff;\">※每个「星轨之兔」游戏机至少达成一个挑战目标</div>",
+    "ParamList": [],
+    "Priority": 6317,
+    "Rarity": "Low",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4045805": {
+    "AchievementID": 4045805,
+    "SeriesID": 4,
+    "AchievementTitle": "美丽旧世界",
+    "AchievementDesc": "新来的伙伴，你好呀！请问，「人类」是什么样的动物呢？<br><div style=\"color:#8790abff;\">※完成「浮脂记事」的所有收集内容并收获头像奖励</div>",
+    "ParamList": [],
+    "Priority": 6316,
+    "Rarity": "Low",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4045806": {
+    "AchievementID": 4045806,
+    "SeriesID": 4,
+    "AchievementTitle": "世事如脂，千星如萍",
+    "AchievementDesc": "每个时代都说：这是最好的时代，也是最坏的时代。<br><div style=\"color:#8790abff;\">※在千星城中完成「浮脂记事」的全部收集内容</div>",
+    "ParamList": [],
+    "Priority": 6315,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4045807": {
+    "AchievementID": 4045807,
+    "SeriesID": 4,
+    "AchievementTitle": "模拟狸生：碰瓷",
+    "AchievementDesc": "总算是理解了前任社长撂挑子不干的心情。<br><div style=\"color:#8790abff;\">※和所有捉迷藏的狸猫均完成交互</div>",
+    "ParamList": [],
+    "Priority": 6314,
+    "Rarity": "Mid",
+    "ShowType": "HiddenDesc",
+    "Version": "4.8"
+  },
+  "4045809": {
+    "AchievementID": 4045809,
+    "SeriesID": 4,
+    "AchievementTitle": "我能看见X光",
+    "AchievementDesc": "在「并非二次元JUMP」中看到「不存在的东西」",
+    "ParamList": [],
+    "Priority": 6312,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4045810": {
+    "AchievementID": 4045810,
+    "SeriesID": 4,
+    "AchievementTitle": "对得起青春",
+    "AchievementDesc": "找到被「时间加速按钮」隐藏的宝箱",
+    "ParamList": [],
+    "Priority": 6311,
+    "Rarity": "Low",
+    "Version": "4.8"
   },
   "4051001": {
     "AchievementID": 4051001,
@@ -15629,6 +15869,72 @@
     "ShowType": "HiddenDesc",
     "Version": "4.7"
   },
+  "4055801": {
+    "AchievementID": 4055801,
+    "SeriesID": 5,
+    "AchievementTitle": "合成大邦布",
+    "AchievementDesc": "在「『嗯呢』乐园交响！」中，一场战斗内邦布累计升星30次",
+    "ParamList": [
+      {
+        "Value": 30
+      }
+    ],
+    "Priority": 2673,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4055802": {
+    "AchievementID": 4055802,
+    "SeriesID": 5,
+    "AchievementTitle": "真邦布无双",
+    "AchievementDesc": "在「『嗯呢』乐园交响！」中，利用战术邦布累计消灭20名敌人",
+    "ParamList": [
+      {
+        "Value": 20
+      }
+    ],
+    "Priority": 2672,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4055803": {
+    "AchievementID": 4055803,
+    "SeriesID": 5,
+    "AchievementTitle": "邦布电力公司",
+    "AchievementDesc": "在「『嗯呢』乐园交响！」中，战斗胜利时拥有999电力",
+    "ParamList": [
+      {
+        "Value": 999
+      }
+    ],
+    "Priority": 2671,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4055804": {
+    "AchievementID": 4055804,
+    "SeriesID": 5,
+    "AchievementTitle": "十二邦布军",
+    "AchievementDesc": "在「『嗯呢』乐园交响！」的无尽模式中，场上同时存在12种不同的邦布",
+    "ParamList": [
+      {
+        "Value": 12
+      }
+    ],
+    "Priority": 2670,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4055805": {
+    "AchievementID": 4055805,
+    "SeriesID": 5,
+    "AchievementTitle": "100%参团率",
+    "AchievementDesc": "在「『嗯呢』乐园交响！」中，通过主界面的气泡完成所有基地趣闻",
+    "ParamList": [],
+    "Priority": 2669,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
   "4060101": {
     "AchievementID": 4060101,
     "SeriesID": 6,
@@ -20612,7 +20918,7 @@
     "AchievementID": 4075705,
     "SeriesID": 7,
     "AchievementTitle": "完美的脱逃魔术",
-    "AchievementDesc": "在与「贪欢的神颅」第一张脸的对战中，在四只「命运的大手」<br>出现时，只消灭一只手就成功解救被抓走的角色",
+    "AchievementDesc": "在与「贪欢的神颅」第一张脸的对战中，在四只「命运的大手」出现时，只消灭一只手就成功解救被抓走的角色",
     "ParamList": [],
     "Priority": 6398,
     "Rarity": "Low",
@@ -20637,6 +20943,46 @@
     "Priority": 6396,
     "Rarity": "Low",
     "Version": "4.7"
+  },
+  "4075801": {
+    "AchievementID": 4075801,
+    "SeriesID": 7,
+    "AchievementTitle": "恶名狩猎",
+    "AchievementDesc": "单场战斗中，由鲨牙布对持有【追猎】标记的敌方目标造成最后一击。",
+    "ParamList": [],
+    "Priority": 6395,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4075802": {
+    "AchievementID": 4075802,
+    "SeriesID": 7,
+    "AchievementTitle": "knock knock",
+    "AchievementDesc": "单场战斗中，艾莲与耀嘉音分别通过施放终结技触发至少1次【零号连线】。",
+    "ParamList": [],
+    "Priority": 6394,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4075803": {
+    "AchievementID": 4075803,
+    "SeriesID": 7,
+    "AchievementTitle": "抢麦大赛",
+    "AchievementDesc": "单场战斗中，我方角色耀嘉音的演唱被其他歌曲打断。",
+    "ParamList": [],
+    "Priority": 6393,
+    "Rarity": "Low",
+    "Version": "4.8"
+  },
+  "4075804": {
+    "AchievementID": 4075804,
+    "SeriesID": 7,
+    "AchievementTitle": "三连音",
+    "AchievementDesc": "单场战斗中，使我方角色耀嘉音拥有的【切分音】达到上限。",
+    "ParamList": [],
+    "Priority": 6392,
+    "Rarity": "Low",
+    "Version": "4.8"
   },
   "4080101": {
     "AchievementID": 4080101,
