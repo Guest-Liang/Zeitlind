@@ -85,12 +85,12 @@ internal sealed class HsrCnGameModule : IGameModule
     {
         private static readonly HsrAchievementProtocolProfile Profile = new()
         {
-            FullSnapshotCommandId = 919,
-            RecordFieldPath = "$.9[]",
-            IdFieldNumber = 11,
-            StatusFieldNumber = 3,
-            FinishTimestampFieldNumber = 10,
-            ProgressFieldNumber = 8,
+            FullSnapshotCommandId = 954,
+            RecordFieldPath = "$.11[]",
+            IdFieldNumber = 12,
+            StatusFieldNumber = 9,
+            FinishTimestampFieldNumber = 6,
+            ProgressFieldNumber = 2,
             PackedVarintFieldNumbers = [],
         };
 
